@@ -27,6 +27,17 @@ CONFIG = {
     "model_path": "models/marbert-finetuned/final",
     "labels": ["safe", "low", "medium", "high"],
     "max_length": 128,
+
+    # === SAFE FALLBACK SETTINGS ===
+
+    # Method 1: Model-based - confidence threshold
+    # If the max harmful class probability is below this, classify as safe
+    # (58% on safe text = uncertain, 80%+ on harmful text = confident)
+    "min_harmful_confidence": 0.65,
+
+    # Method 2: Model-based - combined harmful probability
+    # If sum of (low + medium + high) is below this, classify as safe
+    "harmful_threshold": 0.70,
 }
 
 # Label descriptions for output
@@ -68,7 +79,7 @@ def load_model(model_path):
 
 
 def predict(text, model, tokenizer, device, labels):
-    """Predict the label for a given text."""
+    """Predict the label for a given text with safe fallback."""
 
     # Tokenize
     inputs = tokenizer(
@@ -90,11 +101,36 @@ def predict(text, model, tokenizer, device, labels):
         confidence = probabilities[0][predicted_class].item()
 
     predicted_label = labels[predicted_class]
+    all_scores = {label: probabilities[0][i].item() for i, label in enumerate(labels)}
+    fallback_reason = None
+
+    # === SAFE FALLBACK ===
+    # If the model predicts a harmful class, apply two checks:
+    if predicted_label in ["low", "medium", "high"]:
+
+        harmful_scores = {k: v for k, v in all_scores.items() if k != "safe"}
+        max_harmful_prob = max(harmful_scores.values())
+        total_harmful_prob = sum(harmful_scores.values())
+
+        # Method 1: Model-based - single class confidence check
+        # If the top harmful class isn't confident enough, it's probably not harmful
+        if max_harmful_prob < CONFIG["min_harmful_confidence"]:
+            predicted_label = "safe"
+            confidence = all_scores["safe"]
+            fallback_reason = f"Fallback: max harmful prob ({max_harmful_prob:.2%}) < threshold ({CONFIG['min_harmful_confidence']:.0%})"
+
+        # Method 2: Model-based - combined harmful probability check
+        # If total harmful probability is low, the model is uncertain → safe
+        elif total_harmful_prob < CONFIG["harmful_threshold"]:
+            predicted_label = "safe"
+            confidence = 1.0 - total_harmful_prob
+            fallback_reason = f"Fallback: total harmful prob ({total_harmful_prob:.2%}) < threshold ({CONFIG['harmful_threshold']:.0%})"
 
     return {
         "label": predicted_label,
         "confidence": confidence,
-        "all_scores": {label: probabilities[0][i].item() for i, label in enumerate(labels)}
+        "all_scores": all_scores,
+        "fallback_reason": fallback_reason,
     }
 
 
@@ -106,6 +142,8 @@ def print_result(text, result):
     print(f"Prediction: {result['label'].upper()}")
     print(f"Confidence: {result['confidence']:.2%}")
     print(f"Description: {LABEL_INFO[result['label']]}")
+    if result.get("fallback_reason"):
+        print(f">> {result['fallback_reason']}")
     print("-" * 50)
     print("All scores:")
     for label, score in result["all_scores"].items():

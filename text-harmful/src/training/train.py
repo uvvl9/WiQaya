@@ -61,13 +61,13 @@ CONFIG = {
     # Training
     "max_length": 128,
     "batch_size": 16,
-    "epochs": 3,
+    "epochs": 5,
     "learning_rate": 2e-5,
     "warmup_ratio": 0.1,
     "weight_decay": 0.01,
 
-    # Class weights (auto-calculated if True)
-    "use_class_weights": True,
+    # Class weights (disabled - was causing model to over-predict high/medium)
+    "use_class_weights": False,
 
     # Split
     "test_size": 0.2,
@@ -361,6 +361,7 @@ def train_model(config):
         logging_steps=100,
         report_to="none",
         seed=config["random_seed"],
+        save_safetensors=False,
     )
 
     # Create trainer (with or without class weights)

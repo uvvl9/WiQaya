@@ -4,9 +4,11 @@ WiQaya Text Model - Create Clean Dataset
 Creates a properly labeled dataset from multiple sources.
 
 Sources:
-1. Let-Mi (misogyny dataset) - has multiple categories
-2. Arabic harmful samples - already labeled high/medium
-3. Custom samples - your added words
+1. L-HSAB (hate speech) - abusive/hate only (no "normal" as safe)
+2. Let-Mi (misogyny dataset) - harmful categories only (no "none" as safe)
+3. Arabic harmful samples - already labeled high/medium
+4. Custom samples - your added words
+5. Safe tweets - genuinely safe Arabic tweets from sentiment datasets
 
 Labels: safe, low, medium, high
 
@@ -31,20 +33,21 @@ CONFIG = {
     # Random seed
     "random_seed": 42,
 
-    # Label mapping for Let-Mi dataset
+    # Label mapping for Let-Mi dataset (no "none" → safe, harmful categories only)
     "letmi_mapping": {
-        "none": "safe",
         "discredit": "low",
         "stereotyping & objectification": "medium",
         "damning": "high",
     },
 
-    # Label mapping for L-HSAB dataset
+    # Label mapping for L-HSAB dataset (no "normal" → safe, harmful categories only)
     "lhsab_mapping": {
-        "normal": "safe",
         "abusive": "low",
         "hate": "high",
     },
+
+    # Safe tweets: sample this many from safe_tweets.csv to balance the dataset
+    "safe_tweet_count": 5500,
 
     # Custom high-level samples to add
     "custom_samples": [
@@ -88,9 +91,10 @@ def load_letmi_dataset(file_path, label_mapping):
 
     # Show distribution
     print(f"   After mapping:")
-    for level in ["safe", "low", "medium", "high"]:
+    for level in ["low", "medium", "high"]:
         count = len(df[df["risk_level"] == level])
-        print(f"     - {level}: {count:,}")
+        if count > 0:
+            print(f"     - {level}: {count:,}")
 
     return df
 
@@ -116,9 +120,10 @@ def load_lhsab_dataset(file_path, label_mapping):
 
     # Show distribution
     print(f"   After mapping:")
-    for level in ["safe", "low", "medium", "high"]:
+    for level in ["low", "medium", "high"]:
         count = len(df[df["risk_level"] == level])
-        print(f"     - {level}: {count:,}")
+        if count > 0:
+            print(f"     - {level}: {count:,}")
 
     return df
 
@@ -185,6 +190,28 @@ def add_custom_samples(custom_samples):
     return df
 
 
+def load_safe_tweets(file_path, count, random_seed):
+    """Load genuinely safe Arabic tweets from safe_tweets.csv."""
+    print(f"\n   Loading safe tweets dataset...")
+
+    if not os.path.exists(file_path):
+        print(f"     File not found: {file_path}")
+        return pd.DataFrame(columns=["text", "risk_level"])
+
+    df = pd.read_csv(file_path)
+    print(f"   Available safe tweets: {len(df):,}")
+
+    # Sample the requested amount
+    if count < len(df):
+        df = df.sample(n=count, random_state=random_seed)
+    print(f"   Sampled: {len(df):,} tweets")
+
+    # Add risk_level column
+    df["risk_level"] = "safe"
+
+    return df[["text", "risk_level"]]
+
+
 def clean_dataset(df):
     """Clean the dataset."""
     print(f"\n   Cleaning dataset...")
@@ -220,15 +247,15 @@ def main():
     # Collect all datasets
     all_dfs = []
 
-    # 1. Load L-HSAB dataset (Hate Speech)
-    print("\n[1/5] L-HSAB Dataset (Hate Speech)")
+    # 1. Load L-HSAB dataset (Hate Speech) - harmful only, no "normal"
+    print("\n[1/5] L-HSAB Dataset (Hate Speech - harmful only)")
     lhsab_path = "data/raw/L-HSAB_train.csv"
     if os.path.exists(lhsab_path):
         lhsab_df = load_lhsab_dataset(lhsab_path, CONFIG["lhsab_mapping"])
         all_dfs.append(lhsab_df)
 
-    # 2. Load Let-Mi dataset (Misogyny)
-    print("\n[2/5] Let-Mi Dataset (Misogyny)")
+    # 2. Load Let-Mi dataset (Misogyny) - harmful only, no "none"
+    print("\n[2/5] Let-Mi Dataset (Misogyny - harmful only)")
     letmi_path = "data/raw/let-mi_train_part.csv"
     if os.path.exists(letmi_path):
         letmi_df = load_letmi_dataset(letmi_path, CONFIG["letmi_mapping"])
@@ -240,18 +267,18 @@ def main():
     if len(harmful_df) > 0:
         all_dfs.append(harmful_df)
 
-    # 4. Load Arabic harmful dataset
-    print("\n[4/5] Arabic Harmful Dataset (10K)")
-    arabic_path = "data/raw/arabic_harmful_dataset_10000.csv"
-    if os.path.exists(arabic_path):
-        arabic_df = load_arabic_harmful_dataset(arabic_path)
-        all_dfs.append(arabic_df)
-
-    # 5. Add custom samples
-    print("\n[5/5] Custom Samples")
+    # 4. Add custom samples
+    print("\n[4/5] Custom Samples")
     custom_df = add_custom_samples(CONFIG["custom_samples"])
     if len(custom_df) > 0:
         all_dfs.append(custom_df)
+
+    # 5. Load genuinely safe Arabic tweets (replacing old L-HSAB/Let-Mi safe samples)
+    print("\n[5/5] Safe Arabic Tweets (from sentiment datasets)")
+    safe_path = "data/raw/safe_tweets.csv"
+    safe_df = load_safe_tweets(safe_path, CONFIG["safe_tweet_count"], CONFIG["random_seed"])
+    if len(safe_df) > 0:
+        all_dfs.append(safe_df)
 
     # Combine all
     print("\n" + "-" * 60)
