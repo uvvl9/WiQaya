@@ -1,21 +1,31 @@
 # WiQaya - Dependencies (shared across all models)
-# Python 3.12.10 | GPU: NVIDIA RTX 3070 (CUDA 12.1)
-# Install PyTorch first: pip install torch torchvision torchaudio --index-url https://download.pytorch.org/whl/cu121
+# Python 3.12.10 | GPU: NVIDIA (CUDA 12.1)
+#
+# IMPORTANT: PyTorch must be installed FIRST with CUDA support (before pip install -r):
+#   pip install torch torchvision torchaudio --index-url https://download.pytorch.org/whl/cu121
+#
+# Then install the rest:
+#   pip install -r requirements.txt
 
-torch
-torchvision
-torchaudio
+# ML / NLP (DO NOT add torch here - install separately with CUDA, see above)
 transformers<5.0.0
 tokenizers<0.20
 datasets
-accelerate
+accelerate==0.34.2
+safetensors==0.4.5
+
+# Data
 pandas
 numpy
 scikit-learn
 pyarabic
 regex
+
+# Utilities
 tqdm
 pyyaml
 python-dotenv
+
+# Visualization
 matplotlib
 seaborn
