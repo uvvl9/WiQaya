@@ -33,21 +33,24 @@ CONFIG = {
     # Random seed
     "random_seed": 42,
 
-    # Label mapping for Let-Mi dataset (no "none" → safe, harmful categories only)
+    # Label mapping for Let-Mi dataset (including "none" as safe for same-domain safe data)
     "letmi_mapping": {
+        "none": "safe",
         "discredit": "low",
         "stereotyping & objectification": "medium",
         "damning": "high",
     },
 
-    # Label mapping for L-HSAB dataset (no "normal" → safe, harmful categories only)
+    # Label mapping for L-HSAB dataset (including "normal" as safe for same-domain safe data)
     "lhsab_mapping": {
+        "normal": "safe",
         "abusive": "low",
         "hate": "high",
     },
 
-    # Safe tweets: sample this many from safe_tweets.csv to balance the dataset
-    "safe_tweet_count": 5500,
+    # Safe tweets from arbml: reduced since we now have same-domain safe data from L-HSAB + Let-Mi
+    # Set to 0 to use only same-domain safe data, or increase for more diversity
+    "safe_tweet_count": 0,
 
     # Custom high-level samples to add
     "custom_samples": [
@@ -91,7 +94,7 @@ def load_letmi_dataset(file_path, label_mapping):
 
     # Show distribution
     print(f"   After mapping:")
-    for level in ["low", "medium", "high"]:
+    for level in ["safe", "low", "medium", "high"]:
         count = len(df[df["risk_level"] == level])
         if count > 0:
             print(f"     - {level}: {count:,}")
@@ -120,7 +123,7 @@ def load_lhsab_dataset(file_path, label_mapping):
 
     # Show distribution
     print(f"   After mapping:")
-    for level in ["low", "medium", "high"]:
+    for level in ["safe", "low", "medium", "high"]:
         count = len(df[df["risk_level"] == level])
         if count > 0:
             print(f"     - {level}: {count:,}")

@@ -23,7 +23,7 @@ import numpy as np
 import pandas as pd
 from datetime import datetime
 from sklearn.model_selection import train_test_split
-from sklearn.metrics import accuracy_score, classification_report
+from sklearn.metrics import accuracy_score, classification_report, confusion_matrix
 from sklearn.utils.class_weight import compute_class_weight
 from sklearn.utils import shuffle
 from transformers import (
@@ -408,6 +408,30 @@ def train_model(config):
     print(f"\nFinal Evaluation:")
     eval_results = trainer.evaluate()
     print(f"Accuracy: {eval_results['eval_accuracy']:.4f}")
+
+    # Detailed evaluation: per-class F1 + confusion matrix
+    print(f"\n{'=' * 60}")
+    print("Detailed Classification Report")
+    print(f"{'=' * 60}")
+
+    predictions = trainer.predict(val_dataset)
+    preds = predictions.predictions.argmax(axis=-1)
+    true_labels = predictions.label_ids
+
+    print(classification_report(
+        true_labels, preds,
+        target_names=config["labels"],
+        digits=4
+    ))
+
+    # Confusion matrix
+    cm = confusion_matrix(true_labels, preds)
+    print(f"Confusion Matrix:")
+    print(f"{'':>10} " + " ".join(f"{l:>8}" for l in config["labels"]) + "  (predicted)")
+    for i, label in enumerate(config["labels"]):
+        row = " ".join(f"{cm[i][j]:>8}" for j in range(len(config["labels"])))
+        print(f"{label:>10} {row}")
+    print(f"{'':>10} (actual)")
 
     return trainer, model, tokenizer
 

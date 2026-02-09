@@ -23,9 +23,11 @@ WiQaya/
 ## Current Status
 
 ### Phase 1: Text Harmful Content Detection - DONE
-- Fine-tuned MARBERT (UBC-NLP/MARBERT) on ~11K Arabic samples
+- Fine-tuned MARBERT (UBC-NLP/MARBERT) on ~11.3K Arabic samples
 - 4-class classification: safe, low, medium, high
-- Datasets: L-HSAB (hate speech), Let-Mi (misogyny), Arabic harmful dataset, custom samples
+- Same-domain safe data from L-HSAB ("normal") and Let-Mi ("none") for better accuracy
+- Datasets: L-HSAB (hate speech), Let-Mi (misogyny), custom harmful samples
+- Training outputs per-class F1 scores and confusion matrix
 
 ### Phase 2: Image Harmful Content Detection - NEXT
 - Detect inappropriate/violent/explicit images
