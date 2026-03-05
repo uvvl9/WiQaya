@@ -1,12 +1,8 @@
 """
 WiQaya Text Model - Prediction Script
 ======================================
-Test the fine-tuned model with custom text input.
-
 Usage:
     python src/evaluation/predict.py
-
-Author: WiQaya Project
 """
 
 import os

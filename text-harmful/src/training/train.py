@@ -1,19 +1,10 @@
 """
 WiQaya Text Model - Training Script
 ====================================
-Fine-tunes MARBERT for Arabic harmful content classification.
-
-Features:
-- Automatic undersampling to balance dataset
-- Class weights for imbalanced data
-- Saves backup of removed samples
-
-Labels: safe, low, medium, high
 
 Usage:
     python src/training/train.py
 
-Author: WiQaya Project
 """
 
 import os
@@ -52,8 +43,9 @@ CONFIG = {
     # Labels
     "labels": ["safe", "low", "medium", "high"],
 
-    # Undersampling (set to None to keep all samples, or disable entirely)
-    "undersample": None,  # Dataset is already balanced, no undersampling needed
+    # Undersampling — EXISTS BUT NOT USED (set to None to disable)
+    # Was disabled because dataset is already balanced with same-domain safe data
+    "undersample": None,
 
     # Custom samples are now in create_clean_dataset.py
     "custom_samples": None,
@@ -66,7 +58,8 @@ CONFIG = {
     "warmup_ratio": 0.1,
     "weight_decay": 0.01,
 
-    # Class weights (disabled - was causing model to over-predict high/medium)
+    # Class weights — EXISTS BUT NOT USED (set to True to enable)
+    # Was disabled because it caused model to over-predict high/medium on safe text
     "use_class_weights": False,
 
     # Split
