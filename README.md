@@ -94,16 +94,18 @@ python src/training/train.py
 ```
 
 ### Run Image Model
+> **Before running**, make sure you've completed the Setup step above (`pip install -r requirements.txt`) so `openai` and `python-dotenv` are installed.
+>
+> Also add your OpenRouter API key to `image/.env`:
+> ```
+> OPENROUTER_API_KEY=your-key-here
+> ```
+
 ```bash
 cd image
 source ../venv/Scripts/activate
 python src/evaluation/predict.py
 ```
-
-> Add your OpenRouter API key to `image/.env` before running:
-> ```
-> OPENROUTER_API_KEY=your-key-here
-> ```
 
 ## License
 
