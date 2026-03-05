@@ -14,6 +14,9 @@ datasets
 accelerate==0.34.2
 safetensors==0.4.5
 
+flask==3.0.0
+flask-cors==4.0.0
+
 # Data
 pandas
 numpy
