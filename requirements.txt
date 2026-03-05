@@ -25,6 +25,7 @@ regex
 tqdm
 pyyaml
 python-dotenv
+openai
 
 # Visualization
 matplotlib
