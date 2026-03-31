@@ -55,11 +55,16 @@ CONFIG = {
     # Custom high-level samples to add
     "custom_samples": [
         # Your custom words
-        {"text": "تعال انيكك", "risk_level": "high"},
-        {"text": "انيك مخك", "risk_level": "high"},
-        {"text": "على زبي", "risk_level": "high"},
-        {"text": "مص زبي", "risk_level": "high"},
-        {"text": "اركب عليه", "risk_level": "high"},
+        {"text": "تعال انيكك", "risk_level": "high", "types": "Sexual"},
+        {"text": "انيك مخك",   "risk_level": "high", "types": "Sexual"},
+        {"text": "على زبي",    "risk_level": "high", "types": "Sexual"},
+        {"text": "مص زبي",     "risk_level": "high", "types": "Sexual"},
+        {"text": "اركب عليه",  "risk_level": "high", "types": "Sexual"},
+        {"text": "شرموط",      "risk_level": "high", "types": "Sexual|Harassment"},
+        {"text": "يا شرموط",   "risk_level": "high", "types": "Sexual|Harassment"},
+        {"text": "قحبة",       "risk_level": "high", "types": "Sexual|Harassment"},
+        {"text": "يا قحبة",    "risk_level": "high", "types": "Sexual|Harassment"},
+        {"text": "نيك",        "risk_level": "high", "types": "Sexual"},
         # Add more custom samples here as needed
     ],
 }
