@@ -1,10 +1,10 @@
 """
-WiQaya API Server for n8n Integration
-======================================
-Flask API server for harmful content detection using the fine-tuned MARBERT model.
+WiQaya Text API
+================
+Flask API server for Arabic text harmful content detection using the fine-tuned MARBERT model.
 
 Usage:
-    python api_server_wiqaya.py
+    python api_text.py
 
 Author: WiQaya Project
 """
