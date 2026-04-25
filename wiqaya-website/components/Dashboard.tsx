@@ -1,0 +1,210 @@
+import React from 'react';
+import { motion } from 'motion/react';
+import { useDashboardData } from '../lib/useDashboardData';
+import { useLocale } from '../lib/LocaleContext';
+import { TranslationKey } from '../lib/translations';
+import KPICard from './dashboard/KPICard';
+import RiskPieChart from './dashboard/RiskPieChart';
+import WeeklyLineChart from './dashboard/WeeklyLineChart';
+import TypeBarChart from './dashboard/TypeBarChart';
+import RiskRadarChart from './dashboard/RiskRadarChart';
+import {
+  ScanIcon,
+  DatabaseIcon,
+  PercentIcon,
+  TrendUpIcon,
+  PulseIcon,
+} from '../constants';
+
+const statusMeta: Record<
+  string,
+  { labelKey: TranslationKey; color: string; descKey: TranslationKey }
+> = {
+  connecting: {
+    labelKey: 'dashboard.status.connecting',
+    color: '#F59E0B',
+    descKey: 'dashboard.status.connecting.desc',
+  },
+  live: {
+    labelKey: 'dashboard.status.live',
+    color: '#00A99D',
+    descKey: 'dashboard.status.live.desc',
+  },
+  polling: {
+    labelKey: 'dashboard.status.polling',
+    color: '#F59E0B',
+    descKey: 'dashboard.status.polling.desc',
+  },
+  error: {
+    labelKey: 'dashboard.status.polling',
+    color: '#F59E0B',
+    descKey: 'dashboard.status.error.desc',
+  },
+};
+
+const Dashboard: React.FC = () => {
+  const { data, loading, error, pulse, status, refresh } = useDashboardData();
+  const { t, locale } = useLocale();
+  const meta = statusMeta[status] ?? statusMeta.connecting;
+
+  if (loading && !data) {
+    return (
+      <div className="max-w-7xl mx-auto px-6 py-10">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+          {Array.from({ length: 4 }).map((_, i) => (
+            <div key={i} className="glass-card rounded-2xl h-32 shimmer" />
+          ))}
+        </div>
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 mb-4">
+          <div className="glass-card rounded-2xl h-80 shimmer" />
+          <div className="lg:col-span-2 glass-card rounded-2xl h-80 shimmer" />
+        </div>
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+          <div className="lg:col-span-2 glass-card rounded-2xl h-80 shimmer" />
+          <div className="glass-card rounded-2xl h-80 shimmer" />
+        </div>
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="max-w-3xl mx-auto px-6 py-20 text-center">
+        <div className="glass-card rounded-2xl p-10 border border-[color:var(--color-risk-high)]/40">
+          <h2 className="text-xl font-bold text-[color:var(--color-risk-high)] mb-2">
+            {t('dashboard.loading.failed')}
+          </h2>
+          <p className="text-sm text-gray-400 font-mono break-all">{error}</p>
+          <p className="text-xs text-gray-500 mt-4">
+            {t('dashboard.loading.hint')}
+            <code className="mx-1 px-1.5 py-0.5 bg-white/5 rounded">post</code>,
+            <code className="mx-1 px-1.5 py-0.5 bg-white/5 rounded">post_content_type</code>.
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  if (!data) return null;
+
+  const localeCode = locale === 'ar' ? 'ar-EG' : undefined;
+  const lastUpdatedLabel = data.lastUpdated.toLocaleTimeString(localeCode, {
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+  });
+
+  const trendingTypeLabel = data.kpis.trendingType
+    ? t(`type.${data.kpis.trendingType}` as TranslationKey)
+    : '—';
+
+  return (
+    <div className="max-w-7xl mx-auto px-6 py-10">
+      <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3 mb-8">
+        <div>
+          <div className="flex items-center gap-2 mb-2" title={t(meta.descKey)}>
+            <motion.span
+              key={pulse}
+              initial={{ scale: 0.6, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              transition={{ duration: 0.35 }}
+              className="relative flex h-2.5 w-2.5"
+            >
+              <span
+                className="absolute inline-flex h-full w-full rounded-full opacity-75 animate-ping"
+                style={{ background: meta.color }}
+              />
+              <span
+                className="relative inline-flex rounded-full h-2.5 w-2.5"
+                style={{ background: meta.color }}
+              />
+            </motion.span>
+            <span
+              className="text-xs uppercase tracking-[0.2em] font-semibold"
+              style={{ color: meta.color }}
+            >
+              {t(meta.labelKey)} · {t(meta.descKey)}
+            </span>
+          </div>
+          <h1 className="text-3xl font-bold text-white">{t('dashboard.title')}</h1>
+          <p className="text-sm text-gray-400 mt-1">{t('dashboard.subtitle')}</p>
+        </div>
+        <div className="flex items-center gap-3">
+          <div className="text-end text-xs text-gray-500">
+            {t('dashboard.lastUpdated')}
+            <div className="text-sm text-gray-300 font-mono tabular-nums mt-0.5">
+              {lastUpdatedLabel}
+            </div>
+          </div>
+          <button
+            onClick={() => refresh()}
+            className="px-3 py-2 rounded-xl text-xs font-semibold text-[color:var(--color-brand-secondary)] ring-1 ring-[color:var(--color-brand-secondary)]/40 bg-[color:var(--color-brand-secondary)]/10 hover:bg-[color:var(--color-brand-secondary)]/20 transition-colors"
+            title={t('dashboard.refresh.title')}
+          >
+            {t('dashboard.refresh')}
+          </button>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+        <KPICard
+          title={t('kpi.detectedToday')}
+          value={data.kpis.tweetsDetectedToday.toLocaleString()}
+          sublabel={t('kpi.detectedToday.sub')}
+          accent="#DC2626"
+          icon={<PulseIcon className="w-5 h-5" />}
+          delay={0}
+        />
+        <KPICard
+          title={t('kpi.totalScanned')}
+          value={data.kpis.totalScanned.toLocaleString()}
+          sublabel={t('kpi.totalScanned.sub')}
+          accent="#00A99D"
+          icon={<DatabaseIcon className="w-5 h-5" />}
+          delay={0.05}
+        />
+        <KPICard
+          title={t('kpi.harmfulWeek')}
+          value={`${data.kpis.harmfulPercentWeek}%`}
+          sublabel={t('kpi.harmfulWeek.sub')}
+          accent="#F59E0B"
+          icon={<PercentIcon className="w-5 h-5" />}
+          delay={0.1}
+        />
+        <KPICard
+          title={t('kpi.trendingType')}
+          value={trendingTypeLabel}
+          sublabel={t('kpi.trendingType.sub')}
+          accent="#FFC72C"
+          icon={<TrendUpIcon className="w-5 h-5" />}
+          delay={0.15}
+        />
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 mb-4">
+        <div className="lg:col-span-1">
+          <RiskPieChart data={data.riskDistribution} />
+        </div>
+        <div className="lg:col-span-2">
+          <WeeklyLineChart data={data.weeklyIncidents} />
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        <div className="lg:col-span-2">
+          <TypeBarChart data={data.typeBreakdown} />
+        </div>
+        <div className="lg:col-span-1">
+          <RiskRadarChart data={data.riskRadar} />
+        </div>
+      </div>
+
+      <div className="mt-8 flex items-center justify-center gap-2 text-[10px] uppercase tracking-[0.2em] text-gray-600">
+        <ScanIcon className="w-3 h-3" />
+        {status === 'live' ? t('dashboard.footer.realtime') : t('dashboard.footer.polling')}
+      </div>
+    </div>
+  );
+};
+
+export default Dashboard;

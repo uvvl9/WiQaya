@@ -1,0 +1,122 @@
+@import "tailwindcss";
+
+@theme {
+  --color-brand-primary: #003366;
+  --color-brand-secondary: #00A99D;
+  --color-brand-accent: #FFC72C;
+  --color-risk-high: #DC2626;
+  --color-risk-medium: #F59E0B;
+  --color-risk-low: #10B981;
+  --color-bg-dark: #0D1117;
+  --color-bg-light: #161B22;
+  --color-border-color: #30363D;
+}
+
+html.light {
+  --color-bg-dark: #F6F8FB;
+  --color-bg-light: #FFFFFF;
+  --color-border-color: #E2E8F0;
+}
+
+body {
+  margin: 0;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+html[dir="rtl"] body {
+  font-family: "Segoe UI", "Tahoma", "Arial", "Noto Sans Arabic", sans-serif;
+}
+
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-track { background: var(--color-bg-dark); }
+::-webkit-scrollbar-thumb {
+  background: var(--color-border-color);
+  border-radius: 6px;
+  border: 2px solid var(--color-bg-dark);
+}
+::-webkit-scrollbar-thumb:hover { background: #484f58; }
+
+.glow-text {
+  text-shadow: 0 0 30px rgba(0, 169, 157, 0.45), 0 0 60px rgba(0, 169, 157, 0.18);
+}
+
+.glass-card {
+  background: rgba(22, 27, 34, 0.55);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid rgba(48, 54, 61, 0.55);
+}
+
+html.light .glass-card {
+  background: rgba(255, 255, 255, 0.75);
+  border: 1px solid rgba(226, 232, 240, 0.9);
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04), 0 1px 2px rgba(15, 23, 42, 0.03);
+}
+
+.gradient-text {
+  background: linear-gradient(120deg, #00A99D 0%, #FFC72C 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+  color: transparent;
+}
+
+.mesh-bg {
+  background-image:
+    radial-gradient(at 12% 8%, rgba(0, 169, 157, 0.10) 0px, transparent 45%),
+    radial-gradient(at 88% 22%, rgba(0, 51, 102, 0.22) 0px, transparent 50%),
+    radial-gradient(at 60% 92%, rgba(255, 199, 44, 0.06) 0px, transparent 50%);
+}
+
+html.light .mesh-bg {
+  background-image:
+    radial-gradient(at 12% 8%, rgba(0, 169, 157, 0.12) 0px, transparent 45%),
+    radial-gradient(at 88% 22%, rgba(0, 51, 102, 0.10) 0px, transparent 50%),
+    radial-gradient(at 60% 92%, rgba(255, 199, 44, 0.14) 0px, transparent 50%);
+}
+
+@keyframes float-blob {
+  0%, 100% { transform: translate(0, 0) scale(1); }
+  50% { transform: translate(30px, -40px) scale(1.1); }
+}
+
+.animate-float-blob { animation: float-blob 14s ease-in-out infinite; }
+
+@keyframes shimmer {
+  0% { background-position: -200% 0; }
+  100% { background-position: 200% 0; }
+}
+
+.shimmer {
+  background: linear-gradient(90deg, transparent 0%, rgba(0,169,157,0.15) 50%, transparent 100%);
+  background-size: 200% 100%;
+  animation: shimmer 2s infinite;
+}
+
+/* ===== Light mode overrides for Tailwind utilities ===== */
+html.light .text-white { color: #0F172A !important; }
+html.light .text-gray-200 { color: #1E293B !important; }
+html.light .text-gray-300 { color: #334155 !important; }
+html.light .text-gray-400 { color: #475569 !important; }
+html.light .text-gray-500 { color: #64748B !important; }
+html.light .text-gray-600 { color: #94A3B8 !important; }
+
+html.light .bg-white\/5 { background-color: rgba(15, 23, 42, 0.035) !important; }
+html.light .bg-white\/10 { background-color: rgba(15, 23, 42, 0.07) !important; }
+html.light .hover\:bg-white\/5:hover { background-color: rgba(15, 23, 42, 0.05) !important; }
+html.light .hover\:bg-white\/10:hover { background-color: rgba(15, 23, 42, 0.08) !important; }
+html.light .border-white\/5 { border-color: rgba(15, 23, 42, 0.06) !important; }
+html.light .border-white\/10 { border-color: rgba(15, 23, 42, 0.1) !important; }
+
+/* Recharts grid/axis lines in light mode */
+html.light .recharts-cartesian-grid line { stroke: #E2E8F0 !important; }
+html.light .recharts-polar-grid-angle line,
+html.light .recharts-polar-grid-concentric circle,
+html.light .recharts-polar-grid-concentric polygon { stroke: #E2E8F0 !important; }
+html.light .recharts-cartesian-axis-tick text,
+html.light .recharts-polar-angle-axis-tick text { fill: #64748B !important; }
+
+html.light ::-webkit-scrollbar-thumb { background: #CBD5E1; border: 2px solid var(--color-bg-dark); }
+html.light ::-webkit-scrollbar-thumb:hover { background: #94A3B8; }
