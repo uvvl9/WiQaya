@@ -43,15 +43,15 @@ def find_model_path():
     for path in possible_paths:
         config_file = os.path.join(path, "config.json")
         if os.path.exists(config_file):
-            print(f"✓ Found model at: {path}")
+            print(f"Found model at: {path}")
             return path
     
     # If not found, print directory structure to help debug
-    print("\n❌ Model not found in expected locations.")
+    print("\nModel not found in expected locations.")
     print("\nCurrent directory:", os.getcwd())
     print("\nLooking for model in these locations:")
     for path in possible_paths:
-        exists = "✓" if os.path.exists(path) else "✗"
+        exists = "+" if os.path.exists(path) else "-"
         print(f"  {exists} {path}")
     
     if os.path.exists("models"):
@@ -331,13 +331,13 @@ class WiQayaDetector:
             
             self.labels = CONFIG["labels"]
             
-            print(f"✓ Model loaded successfully")
-            print(f"✓ Device: {self.device}")
+            print(f"Model loaded successfully")
+            print(f"Device: {self.device}")
             if torch.cuda.is_available():
-                print(f"✓ GPU: {torch.cuda.get_device_name(0)}")
+                print(f"GPU: {torch.cuda.get_device_name(0)}")
         
         except Exception as e:
-            print(f"\n❌ Error loading model: {e}")
+            print(f"\nError loading model: {e}")
             print("\nModel directory contents:")
             if os.path.exists(model_path):
                 for item in os.listdir(model_path):
@@ -412,14 +412,14 @@ class WiQayaDetector:
 # ==============================================
 
 print("="*70)
-print("🚀 WiQaya API Server - Starting...")
+print("WiQaya API Server - Starting...")
 print("="*70)
 
 try:
     detector = WiQayaDetector(CONFIG["model_path"])
-    print("\n✅ WiQaya detector ready!")
+    print("\nWiQaya detector ready!")
 except Exception as e:
-    print(f"\n❌ Failed to initialize detector")
+    print(f"\nFailed to initialize detector")
     sys.exit(1)
 
 # ==============================================
@@ -583,20 +583,20 @@ def home():
 
 if __name__ == '__main__':
     print("\n" + "="*70)
-    print("✅ WiQaya API Server Ready!")
+    print("WiQaya API Server Ready!")
     print("="*70)
-    print(f"\n📍 Server running at: http://localhost:5000")
-    print(f"📁 Model loaded from: {CONFIG['model_path']}")
-    print("\n📚 Endpoints:")
+    print(f"\nServer running at: http://localhost:5000")
+    print(f"Model loaded from: {CONFIG['model_path']}")
+    print("\nEndpoints:")
     print("   GET  http://localhost:5000/         - API documentation")
     print("   GET  http://localhost:5000/health   - Health check")
     print("   POST http://localhost:5000/analyze  - Analyze text")
     print("   POST http://localhost:5000/batch    - Batch analysis")
     
-    print("\n🐳 For n8n Docker container, use:")
+    print("\nFor n8n Docker container, use:")
     print("   http://host.docker.internal:5000/analyze")
     
-    print("\n💡 Test with curl:")
+    print("\nTest with curl:")
     print('   curl -X POST http://localhost:5000/analyze \\')
     print('        -H "Content-Type: application/json" \\')
     print('        -d \'{"text":"مرحبا كيف حالك"}\'')
