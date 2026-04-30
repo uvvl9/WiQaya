@@ -30,7 +30,7 @@ const TopNav: React.FC<Props> = ({ current, onNavigate }) => {
 
   return (
     <header className="sticky top-0 z-40 backdrop-blur-xl bg-[color:var(--color-bg-dark)]/75 border-b border-[color:var(--color-border-color)]/70">
-      <div className="max-w-7xl mx-auto px-6 py-4 flex items-center justify-between">
+      <div className="max-w-7xl mx-auto ps-6 pe-32 py-4 flex items-center justify-between">
         <button
           onClick={() => onNavigate('Landing')}
           className="flex items-center gap-3 group"

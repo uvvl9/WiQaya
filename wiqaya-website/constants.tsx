@@ -133,7 +133,7 @@ export const RISK_COLORS = {
 export const TYPE_COLORS: Record<string, string> = {
   Violence: '#DC2626',
   Harassment: '#F59E0B',
-  Hate: '#EF4444',
+  Hate: '#DB2777',
   Sexual: '#A855F7',
   Selfharm: '#3B82F6',
 };

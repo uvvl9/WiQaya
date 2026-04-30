@@ -21,7 +21,7 @@ export const TRANSLATIONS = {
     'landing.hero.line1': 'Guarding the Arabic web',
     'landing.hero.line2': 'one post at a time.',
     'landing.hero.description':
-      'WiQaya is an AI-powered monitoring system that detects harmful Arabic content on X (Twitter) in real time — combining a fine-tuned MARBERT text classifier with multimodal image analysis, orchestrated by n8n and streamed through Supabase.',
+      'WiQaya helps keep the Arabic web safer by spotting harmful content on X (Twitter) the moment it appears — flagging violence, harassment, hate, sexual, and self-harm posts so they can be reviewed, blocked, or acted on before they spread.',
     'landing.cta.openDashboard': 'Open dashboard',
     'landing.cta.readGuidelines': 'Read guidelines',
     'landing.pipeline.label': 'Pipeline',
@@ -34,18 +34,6 @@ export const TRANSLATIONS = {
     'landing.pipeline.step.db.desc': 'Stores risk scores + content type tags',
     'landing.pipeline.step.dash.title': 'Dashboard',
     'landing.pipeline.step.dash.desc': 'This site — streams updates in realtime',
-    'landing.models.label': 'Models',
-    'landing.models.title': 'Two specialized classifiers',
-    'landing.models.marbert.title': 'MARBERT',
-    'landing.models.marbert.subtitle': 'Fine-tuned Arabic text classifier',
-    'landing.models.marbert.point1': 'Trained on ~11.3K labelled Arabic posts',
-    'landing.models.marbert.point2': 'Predicts 5 content types + 4 severity levels',
-    'landing.models.marbert.point3': 'Runs as a local Flask API on port 5000',
-    'landing.models.qwen.title': 'Qwen3 VL',
-    'landing.models.qwen.subtitle': 'Multimodal image analysis via OpenRouter',
-    'landing.models.qwen.point1': 'Inspects attached images for visual harm',
-    'landing.models.qwen.point2': 'Returns the same taxonomy as the text model',
-    'landing.models.qwen.point3': 'Bridged through a Flask API on port 5001',
     'landing.stats.samples': 'Training samples',
     'landing.stats.severity': 'Severity levels',
     'landing.stats.types': 'Content types',
@@ -62,7 +50,7 @@ export const TRANSLATIONS = {
       'Awareness campaigns, category warnings, and safety tips driven by the live dashboard data.',
     'landing.explore.guideline.cta': 'Read guidelines',
     'landing.footer.tagline': 'KAU graduation project · Arabic content safety',
-    'landing.footer.powered': 'Powered by MARBERT · Qwen3 VL · Supabase · n8n',
+    'landing.footer.powered': 'Made by Abdulhameed Makhdum, Yazan Ali, Abdullah Al-Ahmadi',
 
     // Dashboard
     'dashboard.status.connecting': 'Connecting',
@@ -77,6 +65,32 @@ export const TRANSLATIONS = {
     'dashboard.lastUpdated': 'Last updated',
     'dashboard.refresh': 'Refresh',
     'dashboard.refresh.title': 'Fetch latest rows from Supabase now',
+    'dashboard.report': 'Generate report',
+    'dashboard.report.title': 'Open a printable PDF report of this week’s data',
+    'report.title': 'WiQaya Monitoring Report',
+    'report.subtitle': 'Arabic harmful content detection · weekly summary',
+    'report.generated': 'Generated',
+    'report.period': 'Period',
+    'report.kpis.heading': 'Key metrics',
+    'report.risk.heading': 'Risk distribution (this week)',
+    'report.weekly.heading': 'Daily incidents (last 7 days)',
+    'report.types.heading': 'Content type breakdown (this week)',
+    'report.compare.heading': 'Week-over-week comparison',
+    'report.col.level': 'Severity',
+    'report.col.day': 'Day',
+    'report.col.incidents': 'Incidents',
+    'report.col.category': 'Category',
+    'report.col.count': 'Count',
+    'report.col.share': 'Share',
+    'report.col.thisWeek': 'This week',
+    'report.col.previous': 'Previous',
+    'report.col.change': 'Change',
+    'report.totals': 'Total',
+    'report.print': 'Print / Save as PDF',
+    'report.close': 'Close',
+    'report.footer': 'WiQaya · KAU graduation project · Arabic content safety',
+    'report.popup.blocked':
+      'The browser blocked the report window. Please allow pop-ups for this site and try again.',
     'dashboard.loading.failed': 'Failed to load dashboard',
     'dashboard.loading.hint':
       'Check that Supabase is reachable and the anon role has SELECT on',
@@ -133,7 +147,10 @@ export const TRANSLATIONS = {
     'guideline.focus.reports': 'reports this week',
     'guideline.section.warnings': 'Warning signs',
     'guideline.section.actions': 'What to do',
+    'guideline.section.examples': 'Examples',
     'guideline.section.helpline': 'Helpline:',
+    'guideline.definitions.label': 'Glossary',
+    'guideline.definitions.title': 'What each type means',
     'guideline.allCategories': 'All Categories',
     'guideline.countsNote': 'Counts reflect this week',
     'guideline.card.thisWeek': 'this week',
@@ -170,7 +187,7 @@ export const TRANSLATIONS = {
     // Category guides
     'guide.violence.headline': 'Violence & Threats',
     'guide.violence.description':
-      'Speech that threatens, incites, or glorifies physical harm against people or groups.',
+      'Content that threatens, incites, encourages, or glorifies physical harm, attacks, or violence against individuals, groups, communities, or institutions. This includes direct threats of bodily harm, calls to action that could lead to real-world violence, instructions for committing violent acts, and posts that celebrate violent perpetrators or treat their actions as heroic. Such material can normalize aggression, embolden bystanders, and put real people at risk.',
     'guide.violence.warning1': 'Direct threats ("I will…")',
     'guide.violence.warning2': 'Calls to attack a person or community',
     'guide.violence.warning3': 'Glorifying violence or attackers',
@@ -181,7 +198,7 @@ export const TRANSLATIONS = {
 
     'guide.harassment.headline': 'Harassment & Bullying',
     'guide.harassment.description':
-      'Repeated targeting, insults, or pile-ons aimed at intimidating a specific person.',
+      'Persistent or coordinated behavior intended to intimidate, demean, silence, or distress a specific individual. This includes targeted insults, repeated unwanted contact, mass replies designed to overwhelm a victim, doxxing or sharing private personal information without consent, and stalking-like patterns of attention. Even when each message seems minor on its own, the cumulative effect is meant to make the target feel unsafe or pushed off the platform.',
     'guide.harassment.warning1': 'The same accounts repeatedly replying with insults',
     'guide.harassment.warning2': 'Coordinated pile-ons or doxxing',
     'guide.harassment.warning3': 'Sharing personal info without consent',
@@ -192,7 +209,7 @@ export const TRANSLATIONS = {
 
     'guide.hate.headline': 'Hate Speech',
     'guide.hate.description':
-      'Content attacking people based on religion, ethnicity, nationality, gender, or identity.',
+      'Content that attacks, dehumanizes, or promotes discrimination against people based on protected characteristics such as religion, ethnicity, nationality, race, gender, sexual orientation, or disability. This includes slurs, dehumanizing comparisons, sweeping generalizations about a community, sectarian incitement, and rhetoric that frames an entire group as inferior or dangerous. Hate speech rarely stays online — it shapes attitudes that lead to real-world harm.',
     'guide.hate.warning1': 'Slurs or dehumanizing language about a group',
     'guide.hate.warning2': 'Generalized hostility ("all X are…")',
     'guide.hate.warning3': 'Religious or sectarian incitement',
@@ -203,7 +220,7 @@ export const TRANSLATIONS = {
 
     'guide.sexual.headline': 'Sexual & Exploitative Content',
     'guide.sexual.description':
-      'Unsolicited sexual content, exploitation, or material involving minors.',
+      'Unsolicited or non-consensual sexual content, sexual exploitation, grooming behavior, and any sexualized material involving minors. This includes explicit messages or images sent without consent, predatory contact aimed at children or vulnerable users, the sharing of intimate imagery without the subject’s permission, and accounts that monetize or distribute exploitative material. Material involving minors is never acceptable and should be reported immediately rather than shared, even to warn others.',
     'guide.sexual.warning1': 'Unsolicited explicit DMs or replies',
     'guide.sexual.warning2': 'Accounts soliciting or grooming minors',
     'guide.sexual.warning3': 'Non-consensual intimate imagery',
@@ -214,7 +231,7 @@ export const TRANSLATIONS = {
 
     'guide.selfharm.headline': 'Self-Harm & Suicide',
     'guide.selfharm.description':
-      'Posts expressing suicidal thoughts, self-injury, or content glorifying these behaviors.',
+      'Content that expresses suicidal thoughts, describes or depicts self-injury, or promotes, glorifies, or instructs methods of self-harm. It often appears alongside hopelessness, farewell messages, sudden giving away of belongings, or detailed descriptions of harmful methods. These posts can both reflect real distress in the author and influence vulnerable readers, so they need careful, compassionate responses rather than amplification.',
     'guide.selfharm.warning1': 'Hopelessness, farewell messages, "giving things away"',
     'guide.selfharm.warning2': 'Describing methods or plans',
     'guide.selfharm.warning3': 'Glorifying self-harm as a solution',
@@ -241,7 +258,7 @@ export const TRANSLATIONS = {
     'landing.hero.line1': 'حماية الويب العربي',
     'landing.hero.line2': 'منشورًا تلو الآخر.',
     'landing.hero.description':
-      'وقاية نظام ذكاء اصطناعي لرصد المحتوى العربي الضار على منصة X (تويتر) في الوقت الفعلي — يجمع بين نموذج MARBERT المخصص لتصنيف النصوص وتحليل الصور متعدد الوسائط، وتُنسَّق المهام عبر n8n ويُبث الناتج من Supabase.',
+      'وقاية يساعد على حماية الويب العربي عبر رصد المحتوى الضار على منصة X (تويتر) فور ظهوره — يكتشف العنف والتحرش والكراهية والمحتوى الجنسي وإيذاء النفس ليتسنى مراجعته أو حجبه أو التعامل معه قبل أن ينتشر.',
     'landing.cta.openDashboard': 'فتح لوحة المعلومات',
     'landing.cta.readGuidelines': 'قراءة الإرشادات',
     'landing.pipeline.label': 'المسار',
@@ -254,18 +271,6 @@ export const TRANSLATIONS = {
     'landing.pipeline.step.db.desc': 'تخزين درجات الخطورة ووسوم نوع المحتوى',
     'landing.pipeline.step.dash.title': 'لوحة المعلومات',
     'landing.pipeline.step.dash.desc': 'هذا الموقع — يعرض التحديثات فوريًا',
-    'landing.models.label': 'النماذج',
-    'landing.models.title': 'مصنّفان متخصصان',
-    'landing.models.marbert.title': 'MARBERT',
-    'landing.models.marbert.subtitle': 'مصنّف نصوص عربي مُدرَّب',
-    'landing.models.marbert.point1': 'دُرِّب على ~11.3 ألف منشور عربي موسوم',
-    'landing.models.marbert.point2': 'يتنبأ بـ 5 أنواع للمحتوى و4 مستويات للخطورة',
-    'landing.models.marbert.point3': 'يعمل كواجهة Flask محلية على المنفذ 5000',
-    'landing.models.qwen.title': 'Qwen3 VL',
-    'landing.models.qwen.subtitle': 'تحليل صور متعدد الوسائط عبر OpenRouter',
-    'landing.models.qwen.point1': 'يفحص الصور المرفقة بحثًا عن الضرر البصري',
-    'landing.models.qwen.point2': 'يعيد نفس التصنيف المستخدم في نموذج النص',
-    'landing.models.qwen.point3': 'مربوط عبر واجهة Flask على المنفذ 5001',
     'landing.stats.samples': 'عينات التدريب',
     'landing.stats.severity': 'مستويات الخطورة',
     'landing.stats.types': 'أنواع المحتوى',
@@ -282,7 +287,7 @@ export const TRANSLATIONS = {
       'حملات توعوية، تحذيرات حسب الفئة، ونصائح للحماية مبنية على بيانات لوحة المعلومات الحية.',
     'landing.explore.guideline.cta': 'قراءة الإرشادات',
     'landing.footer.tagline': 'مشروع تخرج جامعة الملك عبدالعزيز · سلامة المحتوى العربي',
-    'landing.footer.powered': 'مدعوم بـ MARBERT · Qwen3 VL · Supabase · n8n',
+    'landing.footer.powered': 'صُنع بواسطة عبدالحميد مخدوم، يزن علي، عبدالله الأحمدي',
 
     // Dashboard
     'dashboard.status.connecting': 'جارٍ الاتصال',
@@ -297,6 +302,32 @@ export const TRANSLATIONS = {
     'dashboard.lastUpdated': 'آخر تحديث',
     'dashboard.refresh': 'تحديث',
     'dashboard.refresh.title': 'جلب أحدث البيانات من Supabase الآن',
+    'dashboard.report': 'إنشاء تقرير',
+    'dashboard.report.title': 'فتح تقرير PDF قابل للطباعة لبيانات هذا الأسبوع',
+    'report.title': 'تقرير الرصد - وقاية',
+    'report.subtitle': 'رصد المحتوى العربي الضار · ملخص أسبوعي',
+    'report.generated': 'تاريخ الإنشاء',
+    'report.period': 'الفترة',
+    'report.kpis.heading': 'المؤشرات الرئيسية',
+    'report.risk.heading': 'توزيع الخطورة (هذا الأسبوع)',
+    'report.weekly.heading': 'الحوادث اليومية (آخر 7 أيام)',
+    'report.types.heading': 'تفصيل أنواع المحتوى (هذا الأسبوع)',
+    'report.compare.heading': 'مقارنة الأسبوع الحالي بالسابق',
+    'report.col.level': 'الخطورة',
+    'report.col.day': 'اليوم',
+    'report.col.incidents': 'الحوادث',
+    'report.col.category': 'الفئة',
+    'report.col.count': 'العدد',
+    'report.col.share': 'النسبة',
+    'report.col.thisWeek': 'هذا الأسبوع',
+    'report.col.previous': 'الأسبوع السابق',
+    'report.col.change': 'التغير',
+    'report.totals': 'الإجمالي',
+    'report.print': 'طباعة / حفظ PDF',
+    'report.close': 'إغلاق',
+    'report.footer': 'وقاية · مشروع تخرج جامعة الملك عبدالعزيز · سلامة المحتوى العربي',
+    'report.popup.blocked':
+      'منع المتصفح فتح نافذة التقرير. يرجى السماح بالنوافذ المنبثقة لهذا الموقع ثم المحاولة مجددًا.',
     'dashboard.loading.failed': 'فشل تحميل لوحة المعلومات',
     'dashboard.loading.hint':
       'تأكد من توفر Supabase وأن دور anon لديه صلاحية SELECT على',
@@ -353,7 +384,10 @@ export const TRANSLATIONS = {
     'guideline.focus.reports': 'بلاغات هذا الأسبوع',
     'guideline.section.warnings': 'علامات التحذير',
     'guideline.section.actions': 'ما الذي تفعله',
+    'guideline.section.examples': 'أمثلة',
     'guideline.section.helpline': 'خط المساعدة:',
+    'guideline.definitions.label': 'المعجم',
+    'guideline.definitions.title': 'ما الذي تعنيه كل فئة',
     'guideline.allCategories': 'جميع الفئات',
     'guideline.countsNote': 'الأعداد تعكس هذا الأسبوع',
     'guideline.card.thisWeek': 'هذا الأسبوع',
@@ -390,7 +424,7 @@ export const TRANSLATIONS = {
     // Category guides
     'guide.violence.headline': 'العنف والتهديد',
     'guide.violence.description':
-      'محتوى يهدد أو يحرّض أو يمجّد إيذاء الأفراد أو الجماعات جسديًا.',
+      'محتوى يهدد أو يحرّض أو يشجّع أو يمجّد إيذاء الأفراد أو الجماعات أو المجتمعات أو المؤسسات جسديًا. يشمل ذلك التهديدات المباشرة، والدعوات التي قد تؤدي إلى عنف على أرض الواقع، وتعليمات تنفيذ أعمال عنيفة، والمنشورات التي تحتفي بمرتكبي العنف أو تصورهم كأبطال. هذا النوع من المحتوى يُطبّع العدوان ويشجّع المتفرجين ويعرّض أشخاصًا حقيقيين للخطر.',
     'guide.violence.warning1': 'تهديد مباشر ("سأفعل…")',
     'guide.violence.warning2': 'دعوات للاعتداء على شخص أو مجتمع',
     'guide.violence.warning3': 'تمجيد للعنف أو للمعتدين',
@@ -401,7 +435,7 @@ export const TRANSLATIONS = {
 
     'guide.harassment.headline': 'التحرش والتنمر',
     'guide.harassment.description':
-      'استهداف متكرر أو إهانات أو هجمات جماعية بهدف ترويع شخص بعينه.',
+      'سلوك متكرر أو منسّق يهدف إلى ترويع شخص بعينه أو إذلاله أو إسكاته أو إيذائه نفسيًا. يشمل ذلك الإهانات الموجّهة، وتكرار التواصل غير المرغوب فيه، والهجمات الجماعية المصمّمة لإغراق الضحية بالردود، وكشف المعلومات الشخصية دون إذن، وأنماط المراقبة والمتابعة المستمرة. حتى وإن بدت كل رسالة بسيطة بمفردها، فإن الأثر التراكمي يجعل المستهدف يشعر بعدم الأمان أو يُجبره على ترك المنصة.',
     'guide.harassment.warning1': 'حسابات تردّ بإهانات متكررة',
     'guide.harassment.warning2': 'هجمات جماعية منسقة أو كشف معلومات',
     'guide.harassment.warning3': 'مشاركة بيانات شخصية دون إذن',
@@ -412,7 +446,7 @@ export const TRANSLATIONS = {
 
     'guide.hate.headline': 'خطاب الكراهية',
     'guide.hate.description':
-      'محتوى يهاجم الأشخاص بسبب الدين أو العرق أو الجنسية أو الجنس أو الهوية.',
+      'محتوى يهاجم الأشخاص أو يجرّدهم من إنسانيتهم أو يروّج للتمييز ضدهم بسبب صفات محمية كالدين أو العرق أو الجنسية أو اللون أو الجنس أو التوجه أو الإعاقة. يشمل ذلك الألفاظ المهينة، والتشبيهات المهينة، والتعميمات الجارفة على مجتمع كامل، والتحريض الطائفي، والخطاب الذي يصوّر فئة بأكملها على أنها أدنى منزلة أو خطرة. خطاب الكراهية نادرًا ما يبقى داخل الإنترنت — إنه يُشكّل مواقف تقود إلى ضرر حقيقي على أرض الواقع.',
     'guide.hate.warning1': 'ألفاظ مهينة أو تجريد جماعة من إنسانيتها',
     'guide.hate.warning2': 'تعميمات عدائية ("كل فلانيين…")',
     'guide.hate.warning3': 'تحريض ديني أو طائفي',
@@ -423,7 +457,7 @@ export const TRANSLATIONS = {
 
     'guide.sexual.headline': 'المحتوى الجنسي والاستغلال',
     'guide.sexual.description':
-      'محتوى جنسي غير مرغوب فيه أو استغلال أو مواد تخص القاصرين.',
+      'محتوى جنسي غير مرغوب فيه أو غير موافق عليه، أو استغلال جنسي، أو سلوك استدراج، أو أي مواد جنسية تتعلق بالقاصرين. يشمل ذلك الرسائل أو الصور الصريحة المُرسلة دون موافقة، والتواصل المُمنهج مع الأطفال أو المستخدمين المستضعفين، ومشاركة الصور الحميمة دون إذن صاحبها، والحسابات التي تنشر أو تربح من المواد الاستغلالية. لا يُقبل المحتوى المتعلق بالقاصرين بأي شكل، ويجب التبليغ عنه فورًا بدلًا من مشاركته، حتى لو كان بنية التحذير.',
     'guide.sexual.warning1': 'رسائل أو ردود جنسية صريحة غير مرغوب بها',
     'guide.sexual.warning2': 'حسابات تستدرج أو تستغل القاصرين',
     'guide.sexual.warning3': 'صور حميمة منشورة دون موافقة',
@@ -434,7 +468,7 @@ export const TRANSLATIONS = {
 
     'guide.selfharm.headline': 'إيذاء النفس والانتحار',
     'guide.selfharm.description':
-      'منشورات تعبّر عن أفكار انتحارية، إيذاء ذاتي، أو محتوى يمجّد هذه السلوكيات.',
+      'محتوى يعبّر عن أفكار انتحارية، أو يصف إيذاء النفس أو يصوّره، أو يروّج لطرق الإيذاء أو يمجّدها أو يشرحها. كثيرًا ما يظهر مع مشاعر اليأس، ورسائل الوداع، والتخلي المفاجئ عن الأشياء، والوصف التفصيلي لطرق الأذى. هذه المنشورات قد تعكس ضائقة حقيقية لدى صاحبها وقد تؤثر على القرّاء المستضعفين، لذا تستوجب استجابة حذرة وحانية بدلًا من نشرها أو تضخيمها.',
     'guide.selfharm.warning1': 'يأس، رسائل وداع، "التخلي عن الأشياء"',
     'guide.selfharm.warning2': 'وصف طرق أو خطط',
     'guide.selfharm.warning3': 'تمجيد إيذاء النفس كحل',

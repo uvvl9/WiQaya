@@ -12,6 +12,7 @@ type CategoryGuide = {
   descriptionKey: TranslationKey;
   warningKeys: TranslationKey[];
   actionKeys: TranslationKey[];
+  exampleKeys: TranslationKey[];
   helplineLabelKey: TranslationKey;
   helplineNumber: string;
 };
@@ -23,6 +24,7 @@ const CATEGORY_GUIDES: CategoryGuide[] = [
     descriptionKey: 'guide.violence.description',
     warningKeys: ['guide.violence.warning1', 'guide.violence.warning2', 'guide.violence.warning3'],
     actionKeys: ['guide.violence.action1', 'guide.violence.action2', 'guide.violence.action3'],
+    exampleKeys: ['guide.violence.example1', 'guide.violence.example2', 'guide.violence.example3'],
     helplineLabelKey: 'guide.violence.helpline.label',
     helplineNumber: '911',
   },
@@ -32,6 +34,7 @@ const CATEGORY_GUIDES: CategoryGuide[] = [
     descriptionKey: 'guide.harassment.description',
     warningKeys: ['guide.harassment.warning1', 'guide.harassment.warning2', 'guide.harassment.warning3'],
     actionKeys: ['guide.harassment.action1', 'guide.harassment.action2', 'guide.harassment.action3'],
+    exampleKeys: ['guide.harassment.example1', 'guide.harassment.example2', 'guide.harassment.example3'],
     helplineLabelKey: 'guide.harassment.helpline.label',
     helplineNumber: '19911',
   },
@@ -41,6 +44,7 @@ const CATEGORY_GUIDES: CategoryGuide[] = [
     descriptionKey: 'guide.hate.description',
     warningKeys: ['guide.hate.warning1', 'guide.hate.warning2', 'guide.hate.warning3'],
     actionKeys: ['guide.hate.action1', 'guide.hate.action2', 'guide.hate.action3'],
+    exampleKeys: ['guide.hate.example1', 'guide.hate.example2', 'guide.hate.example3'],
     helplineLabelKey: 'guide.hate.helpline.label',
     helplineNumber: '911',
   },
@@ -50,6 +54,7 @@ const CATEGORY_GUIDES: CategoryGuide[] = [
     descriptionKey: 'guide.sexual.description',
     warningKeys: ['guide.sexual.warning1', 'guide.sexual.warning2', 'guide.sexual.warning3'],
     actionKeys: ['guide.sexual.action1', 'guide.sexual.action2', 'guide.sexual.action3'],
+    exampleKeys: ['guide.sexual.example1', 'guide.sexual.example2', 'guide.sexual.example3'],
     helplineLabelKey: 'guide.sexual.helpline.label',
     helplineNumber: '116111',
   },
@@ -59,6 +64,7 @@ const CATEGORY_GUIDES: CategoryGuide[] = [
     descriptionKey: 'guide.selfharm.description',
     warningKeys: ['guide.selfharm.warning1', 'guide.selfharm.warning2', 'guide.selfharm.warning3'],
     actionKeys: ['guide.selfharm.action1', 'guide.selfharm.action2', 'guide.selfharm.action3'],
+    exampleKeys: ['guide.selfharm.example1', 'guide.selfharm.example2', 'guide.selfharm.example3'],
     helplineLabelKey: 'guide.selfharm.helpline.label',
     helplineNumber: '920033360',
   },
@@ -94,6 +100,12 @@ const Guideline: React.FC = () => {
     data?.typeBreakdown.forEach((tc) => m.set(tc.name, tc.count));
     return m;
   }, [data]);
+
+  const levelFor = (count: number): { key: 'low' | 'medium' | 'high'; color: string } => {
+    if (count >= 20) return { key: 'high', color: 'var(--color-risk-high)' };
+    if (count >= 5) return { key: 'medium', color: 'var(--color-risk-medium)' };
+    return { key: 'low', color: 'var(--color-risk-low)' };
+  };
 
   const trendingLabel = trending ? t(`type.${trending}` as TranslationKey) : '';
 
@@ -191,28 +203,39 @@ const Guideline: React.FC = () => {
           </div>
           <div className="flex flex-col md:flex-row md:items-end md:justify-between gap-4 mb-6">
             <div>
-              <h2 className="text-3xl font-bold text-white mb-2">
+              <h2 className="text-3xl font-bold text-white">
                 {t(trendingGuide.headlineKey)}
               </h2>
-              <p className="text-gray-300 max-w-xl leading-relaxed">
-                {t(trendingGuide.descriptionKey)}
-              </p>
             </div>
-            <div
-              className="text-end"
-              style={{ color: TYPE_COLORS[trendingGuide.type] }}
-            >
-              <div className="text-4xl font-bold tabular-nums">
+            <div className="text-end">
+              <div
+                className="text-4xl font-bold tabular-nums leading-none"
+                style={{ color: TYPE_COLORS[trendingGuide.type] }}
+              >
                 {typeCountThisWeek.get(trendingGuide.type) ?? 0}
               </div>
-              <div className="text-xs uppercase tracking-wider text-gray-500 mt-1">
+              {(() => {
+                const focusLevel = levelFor(typeCountThisWeek.get(trendingGuide.type) ?? 0);
+                return (
+                  <div
+                    className="inline-block text-[11px] uppercase tracking-[0.2em] font-semibold mt-2 px-2 py-0.5 rounded border"
+                    style={{
+                      color: focusLevel.color,
+                      borderColor: focusLevel.color,
+                    }}
+                  >
+                    {t(`chart.risk.legend.${focusLevel.key}` as TranslationKey)}
+                  </div>
+                );
+              })()}
+              <div className="text-xs uppercase tracking-wider text-gray-500 mt-0.5">
                 {t('guideline.focus.reports')}
               </div>
             </div>
           </div>
           <div className="grid md:grid-cols-2 gap-5">
             <div>
-              <div className="text-xs uppercase tracking-wider text-gray-500 mb-2">
+              <div className="text-[10px] uppercase tracking-[0.2em] font-semibold text-gray-500 mb-2">
                 {t('guideline.section.warnings')}
               </div>
               <ul className="space-y-1.5 text-sm text-gray-300">
@@ -225,7 +248,7 @@ const Guideline: React.FC = () => {
               </ul>
             </div>
             <div>
-              <div className="text-xs uppercase tracking-wider text-gray-500 mb-2">
+              <div className="text-[10px] uppercase tracking-[0.2em] font-semibold text-gray-500 mb-2">
                 {t('guideline.section.actions')}
               </div>
               <ul className="space-y-1.5 text-sm text-gray-300">
@@ -241,7 +264,7 @@ const Guideline: React.FC = () => {
           <div className="mt-6 inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white/5 text-xs text-gray-300">
             <span className="text-gray-500">{t('guideline.section.helpline')}</span>
             <span className="font-semibold text-white">{t(trendingGuide.helplineLabelKey)}</span>
-            <span className="font-mono text-[color:var(--color-brand-secondary)]">
+            <span className="font-semibold text-[color:var(--color-brand-secondary)]">
               {trendingGuide.helplineNumber}
             </span>
           </div>
@@ -253,24 +276,19 @@ const Guideline: React.FC = () => {
           <h2 className="text-xl font-bold text-white">{t('guideline.allCategories')}</h2>
           <div className="text-xs text-gray-500">{t('guideline.countsNote')}</div>
         </div>
-        <div className="grid md:grid-cols-2 gap-4">
-          {CATEGORY_GUIDES.map((g, idx) => {
+        <div className="grid md:grid-cols-2 gap-4 auto-rows-fr">
+          {CATEGORY_GUIDES.filter((g) => !trending || g.type !== trending).map((g, idx) => {
             const count = typeCountThisWeek.get(g.type) ?? 0;
-            const isTrending = g.type === trending;
+            const level = levelFor(count);
             return (
               <motion.div
                 key={g.type}
                 initial={{ opacity: 0, y: 12 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.35, delay: 0.05 * idx }}
-                className="glass-card rounded-2xl p-6 relative transition-all"
-                style={
-                  isTrending
-                    ? { boxShadow: `0 0 0 1px ${TYPE_COLORS[g.type]}40` }
-                    : undefined
-                }
+                className="glass-card rounded-2xl p-6 relative transition-all flex flex-col h-full"
               >
-                <div className="flex items-start justify-between mb-3">
+                <div className="flex items-start justify-between mb-4">
                   <div>
                     <div
                       className="inline-block text-[10px] uppercase tracking-[0.2em] font-semibold mb-2 px-2 py-0.5 rounded"
@@ -285,22 +303,30 @@ const Guideline: React.FC = () => {
                   </div>
                   <div className="text-end">
                     <div
-                      className="text-2xl font-bold tabular-nums"
+                      className="text-2xl font-bold tabular-nums leading-none"
                       style={{ color: TYPE_COLORS[g.type] }}
                     >
                       {loading ? '—' : count}
                     </div>
-                    <div className="text-[10px] uppercase tracking-wider text-gray-500">
+                    {!loading && (
+                      <div
+                        className="inline-block text-[10px] uppercase tracking-[0.2em] font-semibold mt-2 px-2 py-0.5 rounded border"
+                        style={{
+                          color: level.color,
+                          borderColor: level.color,
+                        }}
+                      >
+                        {t(`chart.risk.legend.${level.key}` as TranslationKey)}
+                      </div>
+                    )}
+                    <div className="text-[10px] uppercase tracking-wider text-gray-500 mt-1">
                       {t('guideline.card.thisWeek')}
                     </div>
                   </div>
                 </div>
-                <p className="text-sm text-gray-400 leading-relaxed mb-4">
-                  {t(g.descriptionKey)}
-                </p>
-                <div className="grid sm:grid-cols-2 gap-4 mb-4">
+                <div className="grid sm:grid-cols-2 gap-4 mb-4 flex-1">
                   <div>
-                    <div className="text-[10px] uppercase tracking-wider text-gray-500 mb-1.5">
+                    <div className="text-[10px] uppercase tracking-[0.2em] font-semibold text-gray-500 mb-1.5">
                       {t('guideline.section.warnings')}
                     </div>
                     <ul className="space-y-1 text-xs text-gray-300">
@@ -313,7 +339,7 @@ const Guideline: React.FC = () => {
                     </ul>
                   </div>
                   <div>
-                    <div className="text-[10px] uppercase tracking-wider text-gray-500 mb-1.5">
+                    <div className="text-[10px] uppercase tracking-[0.2em] font-semibold text-gray-500 mb-1.5">
                       {t('guideline.section.actions')}
                     </div>
                     <ul className="space-y-1 text-xs text-gray-300">
@@ -326,12 +352,54 @@ const Guideline: React.FC = () => {
                     </ul>
                   </div>
                 </div>
-                <div className="pt-3 border-t border-white/5 flex items-center justify-between text-xs">
+                <div className="mt-auto pt-3 border-t border-white/5 flex items-center justify-between text-xs">
                   <span className="text-gray-500">{t(g.helplineLabelKey)}</span>
-                  <span className="font-mono font-semibold text-[color:var(--color-brand-secondary)]">
+                  <span className="font-semibold text-[color:var(--color-brand-secondary)]">
                     {g.helplineNumber}
                   </span>
                 </div>
+              </motion.div>
+            );
+          })}
+        </div>
+      </section>
+
+      <section className="mb-12">
+        <div className="text-xs uppercase tracking-[0.25em] text-[color:var(--color-brand-secondary)] font-semibold mb-3">
+          {t('guideline.definitions.label')}
+        </div>
+        <h2 className="text-2xl font-bold text-white mb-6">
+          {t('guideline.definitions.title')}
+        </h2>
+        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-6 gap-4 auto-rows-fr">
+          {CATEGORY_GUIDES.map((g, idx) => {
+            const positionClass =
+              idx === 3
+                ? 'md:col-start-2 md:col-span-2'
+                : idx === 4
+                ? 'md:col-start-4 md:col-span-2'
+                : 'md:col-span-2';
+            return (
+              <motion.div
+                key={`def-${g.type}`}
+                initial={{ opacity: 0, y: 12 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.35, delay: 0.05 * idx }}
+                className={`glass-card rounded-2xl p-6 h-full flex flex-col ${positionClass}`}
+              >
+                <div
+                  className="inline-block text-[10px] uppercase tracking-[0.2em] font-semibold mb-3 px-2 py-0.5 rounded"
+                  style={{
+                    background: `${TYPE_COLORS[g.type]}20`,
+                    color: TYPE_COLORS[g.type],
+                  }}
+                >
+                  {t(`type.${g.type}` as TranslationKey)}
+                </div>
+                <h3 className="text-lg font-bold text-white mb-3">{t(g.headlineKey)}</h3>
+                <p className="text-sm text-gray-300 leading-relaxed">
+                  {t(g.descriptionKey)}
+                </p>
               </motion.div>
             );
           })}

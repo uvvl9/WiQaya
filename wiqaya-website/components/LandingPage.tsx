@@ -8,7 +8,6 @@ import {
   DashboardIcon,
   DatabaseIcon,
   FlagIcon,
-  ImageIcon,
   ScanIcon,
   WiqayaLogo,
 } from '../constants';
@@ -129,51 +128,6 @@ const LandingPage: React.FC<Props> = ({ onNavigate }) => {
               )}
             </div>
           ))}
-        </div>
-      </section>
-
-      <section className="relative max-w-6xl mx-auto px-6 py-16">
-        <div className="text-center mb-10">
-          <p className="text-xs uppercase tracking-[0.25em] text-[color:var(--color-brand-secondary)] font-semibold">
-            {t('landing.models.label')}
-          </p>
-          <h2 className="text-3xl font-bold text-white mt-2">{t('landing.models.title')}</h2>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          <div className="glass-card rounded-2xl p-6">
-            <div className="flex items-center gap-3 mb-4">
-              <div className="w-12 h-12 rounded-xl bg-[color:var(--color-brand-secondary)]/15 text-[color:var(--color-brand-secondary)] flex items-center justify-center">
-                <BrainIcon className="w-6 h-6" />
-              </div>
-              <div>
-                <h3 className="text-lg font-semibold text-white">{t('landing.models.marbert.title')}</h3>
-                <p className="text-xs text-gray-400">{t('landing.models.marbert.subtitle')}</p>
-              </div>
-            </div>
-            <ul className="text-sm text-gray-300 space-y-2 list-disc ps-5">
-              <li>{t('landing.models.marbert.point1')}</li>
-              <li>{t('landing.models.marbert.point2')}</li>
-              <li>{t('landing.models.marbert.point3')}</li>
-            </ul>
-          </div>
-
-          <div className="glass-card rounded-2xl p-6">
-            <div className="flex items-center gap-3 mb-4">
-              <div className="w-12 h-12 rounded-xl bg-[color:var(--color-brand-accent)]/15 text-[color:var(--color-brand-accent)] flex items-center justify-center">
-                <ImageIcon className="w-6 h-6" />
-              </div>
-              <div>
-                <h3 className="text-lg font-semibold text-white">{t('landing.models.qwen.title')}</h3>
-                <p className="text-xs text-gray-400">{t('landing.models.qwen.subtitle')}</p>
-              </div>
-            </div>
-            <ul className="text-sm text-gray-300 space-y-2 list-disc ps-5">
-              <li>{t('landing.models.qwen.point1')}</li>
-              <li>{t('landing.models.qwen.point2')}</li>
-              <li>{t('landing.models.qwen.point3')}</li>
-            </ul>
-          </div>
         </div>
       </section>
 

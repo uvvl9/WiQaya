@@ -3,6 +3,7 @@ import { motion } from 'motion/react';
 import { useDashboardData } from '../lib/useDashboardData';
 import { useLocale } from '../lib/LocaleContext';
 import { TranslationKey } from '../lib/translations';
+import { generateReport } from '../lib/report';
 import KPICard from './dashboard/KPICard';
 import RiskPieChart from './dashboard/RiskPieChart';
 import WeeklyLineChart from './dashboard/WeeklyLineChart';
@@ -46,6 +47,11 @@ const Dashboard: React.FC = () => {
   const { data, loading, error, pulse, status, refresh } = useDashboardData();
   const { t, locale } = useLocale();
   const meta = statusMeta[status] ?? statusMeta.connecting;
+
+  const onGenerateReport = () => {
+    if (!data) return;
+    generateReport({ data, locale, t });
+  };
 
   if (loading && !data) {
     return (
@@ -142,6 +148,14 @@ const Dashboard: React.FC = () => {
             title={t('dashboard.refresh.title')}
           >
             {t('dashboard.refresh')}
+          </button>
+          <button
+            onClick={onGenerateReport}
+            disabled={!data}
+            className="px-3 py-2 rounded-xl text-xs font-semibold text-[color:var(--color-bg-dark)] bg-[color:var(--color-brand-secondary)] hover:brightness-110 disabled:opacity-50 disabled:cursor-not-allowed shadow-md shadow-[color:var(--color-brand-secondary)]/30 transition-all"
+            title={t('dashboard.report.title')}
+          >
+            {t('dashboard.report')}
           </button>
         </div>
       </div>
