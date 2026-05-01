@@ -1,111 +1,225 @@
 # WiQaya - وقاية
 
-AI-powered monitoring system for detecting harmful Arabic content on X (Twitter).
+AI-powered system for detecting harmful Arabic content on X (Twitter).
+
+---
 
 ## Overview
 
-WiQaya analyzes Arabic text and images from X (Twitter) to detect harmful content and classify it into risk levels:
-- **Safe**: Normal, benign content
-- **Low**: Mildly offensive, minor insults
-- **Medium**: Clearly harmful or aggressive
-- **High**: Severe harm, threats, requires immediate attention
+WiQaya monitors Arabic posts on X (Twitter) and analyzes them for harmful content. Each post is classified by **severity** and **content type**.
+
+| Severity | Description |
+|----------|-------------|
+| Safe | Normal, benign content |
+| Low | Mildly offensive or minor insults |
+| Medium | Clearly harmful or aggressive |
+| High | Severe threats, requires immediate attention |
+
+| Type | Description |
+|------|-------------|
+| Violence | Threats, physical harm, weapons |
+| Harassment | Insults, dehumanization |
+| Hate | Racial, religious, or gender-based hate |
+| Sexual | Explicit or sexual content |
+| Selfharm | Suicide or self-injury references |
+
+A post can have multiple types (e.g. Violence + Harassment).
+
+---
+
+## Architecture
+
+### Text Detection — Two-Model Pipeline
+
+Instead of a single model with rule-based type detection, WiQaya uses two separate fine-tuned MARBERT models:
+
+```
+Input text
+    │
+    ▼
+┌─────────────┐
+│ Level Model │  →  safe / low / medium / high
+└─────────────┘
+    │
+    │ (if not safe)
+    ▼
+┌────────────┐
+│ Type Model │  →  Violence / Harassment / Hate / Sexual / Selfharm
+└────────────┘
+    │
+    ▼
+Result: { level, types }
+```
+
+- **Level model** is trained on ~11,643 Arabic sentences with severity labels
+- **Type model** is trained on ~1,019 Arabic keywords with type labels
+- All types with confidence above **20%** are included in the result
+- Safe fallback: if model confidence is too low, the text is classified as safe
+
+### Image Detection
+
+Uses OpenRouter (Qwen3 VL 30B Thinking) — a vision model that analyzes images directly via URL. No training required.
+
+---
 
 ## Project Structure
 
 ```
 WiQaya/
-├── venv/              (shared virtual environment)
-├── requirements.txt   (shared dependencies)
-├── text-harmful/      (Phase 1 - DONE)
-└── image/             (Phase 2 - DONE)
-    └── src/evaluation/predict.py
+├── venv/                          (shared virtual environment)
+├── requirements.txt
+├── Text/                          (Text detection)
+│   ├── data/
+│   │   ├── level_dataset.csv      (~11,643 rows — text, risk_level)
+│   │   └── type_dataset.csv       (1,019 rows — text, type)
+│   ├── src/
+│   │   ├── training/
+│   │   │   ├── train_level.py     (trains the level model)
+│   │   │   └── train_type.py      (trains the type model)
+│   │   └── evaluation/
+│   │       └── pipeline_predict.py  (interactive pipeline tester)
+│   ├── models/
+│   │   ├── level-model/final/     (saved after training)
+│   │   └── type-model/final/      (saved after training)
+│   └── api_text.py                (FastAPI server)
+└── image/                         (Image detection)
+    ├── src/evaluation/predict.py  (interactive image tester)
+    └── api_image.py               (image API)
 ```
 
-## Current Status
+---
 
-### Phase 1: Text Harmful Content Detection - DONE
-- Fine-tuned MARBERT (UBC-NLP/MARBERT) on ~11.3K Arabic samples
-- 4-class severity classification: safe, low, medium, high
-- Same-domain safe data from L-HSAB ("normal") and Let-Mi ("none") for better accuracy
-- Datasets: L-HSAB (hate speech), Let-Mi (misogyny), custom harmful samples
-- Training outputs per-class F1 scores and confusion matrix
+## Setup
 
-### Phase 2: Image Harmful Content Detection - DONE
-- API-based approach using OpenRouter (Qwen3 VL 30B Thinking)
-- No dataset or training needed — vision model analyzes any image via URL
-- 4-class severity classification: safe, low, medium, high
-- Multi-label type classification: Violence, Harassment, Hate, Sexual, Selfharm
-- Interactive prediction script: enter image URL → get result
+**Requirements:** Python 3.12+, NVIDIA GPU with CUDA
 
-### Phase 3: Full System Integration - PLANNED
-- All models detect harmful content from X (Twitter) tweets
-- Results stored in a cloud database (PostgreSQL)
-- React dashboard to display detection results
-- n8n automation to orchestrate the full pipeline
-- FastAPI backend to serve the models
-- Docker for containerization
-
-## Tech Stack
-
-### Current (ML Models)
-- **Language**: Python 3.12.10
-- **ML Framework**: PyTorch (CUDA 12.1)
-- **NLP**: HuggingFace Transformers
-- **Text Base Model**: MARBERT (pre-trained on 1B Arabic tweets)
-- **Image Model**: Qwen3 VL 30B Thinking via OpenRouter API
-- **GPU**: NVIDIA RTX 3070 (8GB VRAM)
-
-### Planned (Full System)
-- **Backend**: Python + FastAPI
-- **Frontend**: React
-- **Database**: PostgreSQL
-- **Automation**: n8n
-- **Containerization**: Docker
-
-## Quick Start
-
-### Prerequisites
-- Python 3.12+
-- NVIDIA GPU with CUDA support
-- Git
-
-### Setup
 ```bash
 cd WiQaya
 python -m venv venv
-source venv/Scripts/activate  # Windows
+source venv/Scripts/activate
 pip install torch torchvision torchaudio --index-url https://download.pytorch.org/whl/cu121
 pip install -r requirements.txt
 ```
 
-### Run Text Model
+---
+
+## Text Model
+
+### Train
+
+Train the level model first, then the type model. Both must be trained before running the pipeline.
+
 ```bash
-cd text-harmful
+cd Text
 source ../venv/Scripts/activate
-PYTHONIOENCODING=utf-8 python src/evaluation/predict.py
+
+# Step 1 — train level model (~30-45 min on RTX 3060)
+python src/training/train_level.py
+
+# Step 2 — train type model (~5 min)
+python src/training/train_type.py
 ```
 
-### Train Text Model
+Models are saved to `Text/models/level-model/final/` and `Text/models/type-model/final/`.
+
+### Test Interactively
+
+After both models are trained, run the pipeline interactively in the terminal:
+
 ```bash
-cd text-harmful
-source ../venv/Scripts/activate
-python src/preprocessing/create_clean_dataset.py
-python src/training/train.py
+PYTHONIOENCODING=utf-8 python src/evaluation/pipeline_predict.py
 ```
 
-### Run Image Model
-> **Before running**, make sure you've completed the Setup step above (`pip install -r requirements.txt`) so `openai` and `python-dotenv` are installed.
->
-> Also add your OpenRouter API key to `image/.env`:
-> ```
-> OPENROUTER_API_KEY=your-key-here
-> ```
+Type any Arabic text and the pipeline will return the severity level, content types, and confidence scores for each class.
+
+Example:
+```
+>>> يا كلب راح اقتلك
+
+  Level : HIGH
+  Type  : Violence, Harassment
+
+  Level probabilities:
+      safe: ████                 18.2%
+       low: ██                    9.1%
+    medium: ████                 17.4%
+      high: ██████████████       55.3%
+
+  Type probabilities:
+     Violence: ████████████████  68.4%
+   Harassment: ██████            24.1%
+         Hate: █                  4.3%
+       Sexual: ░                  1.9%
+     Selfharm: ░                  1.3%
+```
+
+### Run API
+
+```bash
+python api_text.py
+```
+
+API runs at `http://localhost:8000`
+
+| Endpoint | Method | Description |
+|----------|--------|-------------|
+| `/health` | GET | Health check |
+| `/analyze` | POST | Analyze a single text |
+| `/batch` | POST | Analyze up to 100 texts |
+
+**Example request:**
+```json
+POST /analyze
+{ "text": "يا كلب راح اقتلك" }
+```
+
+**Example response:**
+```json
+{
+  "level": "high",
+  "types": ["Violence", "Harassment"],
+  "level_probs": { "safe": 0.182, "low": 0.091, "medium": 0.174, "high": 0.553 },
+  "type_probs": { "Violence": 0.684, "Harassment": 0.241, "Hate": 0.043, "Sexual": 0.019, "Selfharm": 0.013 }
+}
+```
+
+---
+
+## Image Model
 
 ```bash
 cd image
 source ../venv/Scripts/activate
 python src/evaluation/predict.py
 ```
+
+> Requires `OPENROUTER_API_KEY` in `image/.env`
+
+---
+
+## Full System Integration (Planned)
+
+- **n8n** fetches tweets from X API → sends to text and image APIs → saves to Supabase
+- **Supabase** stores all results (tweet_id, text, level, types, created_at)
+- **React dashboard** displays and filters results
+- **Docker** containerizes all services
+
+---
+
+## Tech Stack
+
+| Layer | Technology |
+|-------|-----------|
+| Text ML | MARBERT (UBC-NLP/MARBERT) fine-tuned on Arabic tweets |
+| Image ML | Qwen3 VL 30B Thinking via OpenRouter |
+| ML Framework | PyTorch + HuggingFace Transformers |
+| API | FastAPI + Uvicorn |
+| Database | Supabase (PostgreSQL) |
+| Automation | n8n |
+| Frontend | React |
+| GPU | NVIDIA RTX 3060, CUDA 12.1 |
+
+---
 
 ## License
 

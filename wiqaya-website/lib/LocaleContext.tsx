@@ -18,6 +18,7 @@ const LocaleContext = createContext<LocaleContextValue | null>(null);
 
 const STORAGE_KEY = 'wiqaya.locale';
 
+// Reads initial locale from localStorage, falling back to the browser language
 function readInitialLocale(): Locale {
   if (typeof window === 'undefined') return 'en';
   const stored = window.localStorage.getItem(STORAGE_KEY);
@@ -26,6 +27,7 @@ function readInitialLocale(): Locale {
   return browser.startsWith('ar') ? 'ar' : 'en';
 }
 
+// Sets lang/dir on <html> and provides the t() translation function to all descendants
 export const LocaleProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [locale, setLocaleState] = useState<Locale>(() => readInitialLocale());
   const dir: 'ltr' | 'rtl' = locale === 'ar' ? 'rtl' : 'ltr';

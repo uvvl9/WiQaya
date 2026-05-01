@@ -9,9 +9,12 @@ import SettingsToggle from './components/SettingsToggle';
 import { ThemeProvider } from './lib/ThemeContext';
 import { LocaleProvider } from './lib/LocaleContext';
 
+// ── AppShell ──────────────────────────────────────────────────────────────────
+// Handles client-side routing between Landing, Dashboard, and Guideline pages.
 const AppShell: React.FC = () => {
   const [page, setPage] = useState<Page>('Landing');
 
+  // Scroll to top on every page transition
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }, [page]);
@@ -21,8 +24,10 @@ const AppShell: React.FC = () => {
   return (
     <div className="min-h-screen bg-[color:var(--color-bg-dark)] text-gray-200">
       <SettingsToggle />
+      {/* TopNav is hidden on the landing page */}
       {page !== 'Landing' && <TopNav current={page} onNavigate={navigate} />}
 
+      {/* Animate page transitions with Framer Motion */}
       <AnimatePresence mode="wait">
         <motion.main
           key={page}
@@ -40,6 +45,7 @@ const AppShell: React.FC = () => {
   );
 };
 
+// ThemeProvider and LocaleProvider wrap the entire app for global state access
 const App: React.FC = () => (
   <ThemeProvider>
     <LocaleProvider>

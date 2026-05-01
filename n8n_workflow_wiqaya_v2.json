@@ -1,0 +1,266 @@
+{
+  "name": "WiQaya Tweet Analysis v2",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "# WiQaya Tweet Analysis Workflow v2\n\n## BEFORE RUNNING:\n1. Replace YOUR_TWITTERAPI_KEY_HERE in 'Fetch Arabic Tweets' node\n2. Replace YOUR_SUPABASE_URL and eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImNqdHNveW10c3lnb3hmZWx4amt6Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzU1NjQ5NzgsImV4cCI6MjA5MTE0MDk3OH0.yRKjwog1kTGggcne5eAAziMcx1cWQZ_0Z74uHghw6aQ in 'Save to Supabase' node\n3. Run the SQL schema + function in Supabase\n4. Start text API: cd text-harmful && python api_text.py (port 5000)\n5. Start image API: cd image && python api_image.py (port 5001)\n\n## WHAT CHANGED FROM v1:\n- 'Combine Results' replaced with 'Prepare Data' (maps to risk_ids and type_ids)\n- 'Save to Supabase' now calls the insert_analysis RPC function\n- Inserts into all 4 tables (post, post_content_type, image, image_content_type) in one call",
+        "height": 380,
+        "width": 560
+      },
+      "id": "note-1",
+      "name": "Instructions",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [240, 40]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 5
+            }
+          ]
+        }
+      },
+      "id": "node-1",
+      "name": "Schedule Trigger",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [240, 460]
+    },
+    {
+      "parameters": {
+        "url": "https://api.twitterapi.io/twitter/tweet/advanced_search",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-API-Key",
+              "value": "YOUR_TWITTERAPI_KEY_HERE"
+            }
+          ]
+        },
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "query",
+              "value": "lang:ar -is:retweet"
+            },
+            {
+              "name": "queryType",
+              "value": "Latest"
+            },
+            {
+              "name": "count",
+              "value": "5"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "node-2",
+      "name": "Fetch Arabic Tweets",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [480, 460]
+    },
+    {
+      "parameters": {
+        "fieldToSplitOut": "tweets",
+        "options": {}
+      },
+      "id": "node-3",
+      "name": "Split Out Tweets",
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1,
+      "position": [700, 460]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://text-api:8000/analyze",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ text: $json.text, source: \"twitter\" }) }}",
+        "options": {}
+      },
+      "id": "node-4",
+      "name": "Analyze Text",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [920, 460]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": ""
+          },
+          "conditions": [
+            {
+              "id": "condition-1",
+              "leftValue": "={{ $('Split Out Tweets').item.json.extendedEntities?.media?.[0]?.media_url_https ?? '' }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty"
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      },
+      "id": "node-5",
+      "name": "Has Image?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [1140, 460]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://image-api:5001/analyze-image",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ image_url: $('Split Out Tweets').item.json.extendedEntities?.media?.[0]?.media_url_https || '', source: \"twitter\" }) }}",
+        "options": {}
+      },
+      "id": "node-6",
+      "name": "Analyze Image",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1380, 320],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "set-1",
+              "name": "prediction",
+              "value": "safe",
+              "type": "string"
+            },
+            {
+              "id": "set-2",
+              "name": "types",
+              "value": "[]",
+              "type": "string"
+            },
+            {
+              "id": "set-3",
+              "name": "reason",
+              "value": "No image in tweet",
+              "type": "string"
+            },
+            {
+              "id": "set-4",
+              "name": "recommended_action",
+              "value": "allow",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "node-7",
+      "name": "No Image Default",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [1380, 600]
+    },
+    {
+      "parameters": {
+        "mode": "append"
+      },
+      "id": "node-8",
+      "name": "Merge Results",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3,
+      "position": [1620, 460]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "// Get data from previous nodes\nconst tweet = $('Split Out Tweets').item.json;\nconst textResult = $('Analyze Text').item.json;\nconst imageResult = $json;\n\n// Mapping tables (must match Supabase risk_level and content_type rows)\nconst riskMap = { \"safe\": 1, \"low\": 2, \"medium\": 3, \"high\": 4 };\nconst typeMap = { \"Violence\": 1, \"Harassment\": 2, \"Hate\": 3, \"Sexual\": 4, \"Selfharm\": 5 };\nconst severityOrder = { \"safe\": 0, \"low\": 1, \"medium\": 2, \"high\": 3 };\n\n// Get severities (if image analysis failed, default to safe)\nconst textSeverity = textResult.level || \"safe\";\nconst imageSeverity = (imageResult.error || !imageResult.prediction) ? \"safe\" : imageResult.prediction;\n\n// Pick highest severity as final\nconst finalSeverity = (severityOrder[imageSeverity] || 0) > (severityOrder[textSeverity] || 0)\n  ? imageSeverity\n  : textSeverity;\n\n// Map content types to type_ids (filter out \"None\")\nconst rawTextTypes = Array.isArray(textResult.types) ? textResult.types : [];\nconst textTypes = rawTextTypes.filter(t => t !== \"None\").map(t => typeMap[t]).filter(Boolean);\nconst rawImageTypes = Array.isArray(imageResult.types) ? imageResult.types : [];\nconst imageTypes = rawImageTypes.filter(t => t !== \"None\").map(t => typeMap[t]).filter(Boolean);\n\nconst hasImage = !!(tweet.extendedEntities?.media?.[0]?.media_url_https);\n\n// Return data matching the insert_analysis function parameters\nreturn {\n  json: {\n    p_external_post_id: String(tweet.id || \"\"),\n    p_text_content: tweet.text || \"\",\n    p_created_at: tweet.createdAt || null,\n    p_text_risk_id: riskMap[textSeverity],\n    p_overall_risk_id: riskMap[finalSeverity],\n    p_text_type_ids: textTypes,\n    p_has_image: hasImage,\n    p_image_url: hasImage ? (tweet.extendedEntities?.media?.[0]?.media_url_https || \"\") : \"\",\n    p_image_risk_id: riskMap[imageSeverity],\n    p_image_type_ids: imageTypes\n  }\n};"
+      },
+      "id": "node-9",
+      "name": "Prepare Data",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1860, 460]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://cjtsoymtsygoxfelxjkz.supabase.co/rest/v1/rpc/insert_analysis",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "apikey",
+              "value": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImNqdHNveW10c3lnb3hmZWx4amt6Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzU1NjQ5NzgsImV4cCI6MjA5MTE0MDk3OH0.yRKjwog1kTGggcne5eAAziMcx1cWQZ_0Z74uHghw6aQ"
+            },
+            {
+              "name": "Authorization",
+              "value": "Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImNqdHNveW10c3lnb3hmZWx4amt6Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzU1NjQ5NzgsImV4cCI6MjA5MTE0MDk3OH0.yRKjwog1kTGggcne5eAAziMcx1cWQZ_0Z74uHghw6aQ"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json) }}",
+        "options": {}
+      },
+      "id": "node-10",
+      "name": "Save to Supabase",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [2100, 460]
+    }
+  ],
+  "connections": {
+    "Schedule Trigger": {
+      "main": [[{ "node": "Fetch Arabic Tweets", "type": "main", "index": 0 }]]
+    },
+    "Fetch Arabic Tweets": {
+      "main": [[{ "node": "Split Out Tweets", "type": "main", "index": 0 }]]
+    },
+    "Split Out Tweets": {
+      "main": [[{ "node": "Analyze Text", "type": "main", "index": 0 }]]
+    },
+    "Analyze Text": {
+      "main": [[{ "node": "Has Image?", "type": "main", "index": 0 }]]
+    },
+    "Has Image?": {
+      "main": [
+        [{ "node": "Analyze Image", "type": "main", "index": 0 }],
+        [{ "node": "No Image Default", "type": "main", "index": 0 }]
+      ]
+    },
+    "Analyze Image": {
+      "main": [[{ "node": "Merge Results", "type": "main", "index": 0 }]]
+    },
+    "No Image Default": {
+      "main": [[{ "node": "Merge Results", "type": "main", "index": 1 }]]
+    },
+    "Merge Results": {
+      "main": [[{ "node": "Prepare Data", "type": "main", "index": 0 }]]
+    },
+    "Prepare Data": {
+      "main": [[{ "node": "Save to Supabase", "type": "main", "index": 0 }]]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

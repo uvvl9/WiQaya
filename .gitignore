@@ -16,9 +16,7 @@ __pycache__/
 *.safetensors
 
 # Datasets (hosted on Google Drive)
-**/data/raw/
-**/data/processed/
-sss.txt
+**/data/*.csv
 
 # Environment variables (API keys)
 **/.env

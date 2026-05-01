@@ -12,6 +12,7 @@ const ThemeContext = createContext<ThemeContextValue | null>(null);
 
 const STORAGE_KEY = 'wiqaya.theme';
 
+// Reads initial theme from localStorage, falling back to the OS color-scheme preference
 function readInitialTheme(): Theme {
   if (typeof window === 'undefined') return 'dark';
   const stored = window.localStorage.getItem(STORAGE_KEY);
@@ -20,6 +21,7 @@ function readInitialTheme(): Theme {
   return prefersLight ? 'light' : 'dark';
 }
 
+// Applies the active theme as a CSS class on <html> and persists it to localStorage
 export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [theme, setThemeState] = useState<Theme>(() => readInitialTheme());
 

@@ -9,6 +9,8 @@ interface GenerateReportArgs {
 
 const RISK_COLORS = ['#F59E0B', '#FB923C', '#DC2626'] as const;
 
+// Opens a print-ready HTML report in a new browser window.
+// Supports RTL layout for Arabic locale and auto-triggers the print dialog on load.
 export function generateReport({ data, locale, t }: GenerateReportArgs): void {
   const win = window.open('about:blank', '_blank', 'width=960,height=1200');
   if (!win) {
@@ -269,6 +271,7 @@ export function generateReport({ data, locale, t }: GenerateReportArgs): void {
   win.document.close();
 }
 
+// Escapes HTML special characters to prevent XSS in the report template string
 function esc(s: string): string {
   return String(s).replace(/[&<>"']/g, (c) => {
     switch (c) {

@@ -2,16 +2,20 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { fetchDashboardData, subscribeToPostChanges, RealtimeStatus } from './queries';
 import { DashboardData } from '../types';
 
+// Fallback polling interval when the realtime WebSocket is not live
 const POLL_INTERVAL_MS = 30_000;
 
+// ── useDashboardData ──────────────────────────────────────────────────────────
+// Manages dashboard data: initial load, 30s polling fallback, realtime subscription,
+// and a tab-visibility refresh so the data stays fresh when the user switches back.
 export function useDashboardData() {
   const [data, setData] = useState<DashboardData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [pulse, setPulse] = useState(0);
+  const [pulse, setPulse] = useState(0); // incremented on each refresh to animate the status dot
   const [status, setStatus] = useState<RealtimeStatus>('connecting');
   const pendingRefresh = useRef<number | null>(null);
-  const inFlight = useRef(false);
+  const inFlight = useRef(false); // guard: skip if a fetch is already in progress
 
   const load = useCallback(async (silent = false) => {
     if (inFlight.current) return;
@@ -29,6 +33,7 @@ export function useDashboardData() {
     }
   }, []);
 
+  // Debounce rapid realtime events into a single refresh after 600ms
   const scheduleRefresh = useCallback(() => {
     setPulse((p) => p + 1);
     if (pendingRefresh.current !== null) return;
@@ -47,6 +52,7 @@ export function useDashboardData() {
       load(true);
     }, POLL_INTERVAL_MS);
 
+    // Refresh data when the user returns to this browser tab
     const onVisible = () => {
       if (document.visibilityState === 'visible') load(true);
     };

@@ -12,6 +12,8 @@ import {
   RadarPoint,
 } from '../types';
 
+// ── Date Utilities ────────────────────────────────────────────────────────────
+
 const startOfDay = (d: Date) => {
   const x = new Date(d);
   x.setHours(0, 0, 0, 0);
@@ -38,13 +40,17 @@ const parseTimestamp = (s: string): Date => {
   return new Date(s + 'Z');
 };
 
+// ── Main Data Fetch ───────────────────────────────────────────────────────────
+// Queries the last 14 days of posts and aggregates them into all dashboard metrics.
 export async function fetchDashboardData(): Promise<DashboardData> {
+  // Define time windows: today, current 7-day week, previous 7-day week
   const now = new Date();
   const startToday = startOfDay(now);
   const startWeek = addDays(startToday, -6);
   const startPrevWeek = addDays(startToday, -13);
-  const startWindow = startPrevWeek;
+  const startWindow = startPrevWeek; // fetch 14 days so radar can compare both weeks
 
+  // Fetch posts with their text and image content types for the past 14 days
   const { data: recent, error: recentErr } = await supabase
     .from('post')
     .select(
@@ -56,23 +62,27 @@ export async function fetchDashboardData(): Promise<DashboardData> {
   if (recentErr) throw recentErr;
   const rows = (recent ?? []) as PostRow[];
 
+  // All-time total count for the "Total Scanned" KPI card
   const { count: totalScanned, error: countErr } = await supabase
     .from('post')
     .select('*', { count: 'exact', head: true });
 
   if (countErr) throw countErr;
 
+  // KPI 1: harmful posts detected today
   const tweetsDetectedToday = rows.filter((r) => {
     const t = parseTimestamp(r.analyzed_at);
     return t >= startToday && isHarmful(r);
   }).length;
 
+  // KPI 3: % of this week's posts that are harmful
   const thisWeek = rows.filter((r) => parseTimestamp(r.analyzed_at) >= startWeek);
   const thisWeekHarmful = thisWeek.filter(isHarmful).length;
   const harmfulPercentWeek = thisWeek.length
     ? Math.round((thisWeekHarmful / thisWeek.length) * 100)
     : 0;
 
+  // Aggregate content-type counts for this week and previous week (used by radar chart)
   const typeCountsThisWeek: Record<ContentType, number> = freshTypeMap();
   const typeCountsPrevWeek: Record<ContentType, number> = freshTypeMap();
 
@@ -83,6 +93,7 @@ export async function fetchDashboardData(): Promise<DashboardData> {
     for (const name of types) bucket[name] += 1;
   }
 
+  // KPI 4: content type with the highest count this week
   let trendingType: ContentType | null = null;
   let trendingMax = 0;
   for (const ct of CONTENT_TYPES) {
@@ -92,18 +103,22 @@ export async function fetchDashboardData(): Promise<DashboardData> {
     }
   }
 
+  // Risk distribution for the pie chart (Low / Medium / High)
   const riskDistribution: RiskSlice[] = [
     { name: 'Low', value: 0 },
     { name: 'Medium', value: 0 },
     { name: 'High', value: 0 },
   ];
   for (const r of thisWeek) {
-    const lvl = RISK_ID_TO_LEVEL[r.overall_risk_id ?? r.text_risk_id ?? 0];
+    const id = r.overall_risk_id ?? r.text_risk_id;
+    const lvl = id ? RISK_ID_TO_LEVEL[id] : null;
     if (lvl === 'low') riskDistribution[0].value += 1;
     else if (lvl === 'medium') riskDistribution[1].value += 1;
     else if (lvl === 'high') riskDistribution[2].value += 1;
+    else if (collectPostTypes(r).size > 0) riskDistribution[0].value += 1;
   }
 
+  // Build daily incident buckets for the 7-day line chart
   const weeklyIncidents: WeeklyIncident[] = [];
   for (let i = 6; i >= 0; i--) {
     const d = addDays(startToday, -i);
@@ -121,11 +136,13 @@ export async function fetchDashboardData(): Promise<DashboardData> {
     if (idx !== undefined) weeklyIncidents[idx].incidents += 1;
   }
 
+  // Per-type counts for the bar chart
   const typeBreakdown: TypeCount[] = CONTENT_TYPES.map((name) => ({
     name,
     count: typeCountsThisWeek[name],
   }));
 
+  // Radar chart: compare this week vs previous week per content type
   const riskRadar: RadarPoint[] = CONTENT_TYPES.map((name) => ({
     type: name,
     current: typeCountsThisWeek[name],
@@ -147,13 +164,20 @@ export async function fetchDashboardData(): Promise<DashboardData> {
   };
 }
 
+// ── Helper Functions ──────────────────────────────────────────────────────────
+
+// A post is harmful if its risk level is low/medium/high, or if it has content types
+// (content types are only assigned to non-safe posts, so their presence implies harmful)
 function isHarmful(r: PostRow): boolean {
   const id = r.overall_risk_id ?? r.text_risk_id;
-  if (!id) return false;
-  const lvl = RISK_ID_TO_LEVEL[id];
-  return lvl === 'low' || lvl === 'medium' || lvl === 'high';
+  if (id) {
+    const lvl = RISK_ID_TO_LEVEL[id];
+    if (lvl === 'low' || lvl === 'medium' || lvl === 'high') return true;
+  }
+  return collectPostTypes(r).size > 0;
 }
 
+// Collects all content types from both text analysis and image analysis on a single post
 function collectPostTypes(r: PostRow): Set<ContentType> {
   const types = new Set<ContentType>();
   for (const ct of r.post_content_type ?? []) {
@@ -169,6 +193,7 @@ function collectPostTypes(r: PostRow): Set<ContentType> {
   return types;
 }
 
+// Returns a zeroed counter for each of the 5 content types
 function freshTypeMap(): Record<ContentType, number> {
   return {
     Violence: 0,
@@ -179,8 +204,12 @@ function freshTypeMap(): Record<ContentType, number> {
   };
 }
 
+// ── Realtime Subscription ─────────────────────────────────────────────────────
+
 export type RealtimeStatus = 'connecting' | 'live' | 'polling' | 'error';
 
+// Subscribes to INSERT/UPDATE on the post table and calls onChange() on any change.
+// Reports connection status so the dashboard can show live / polling / error indicators.
 export function subscribeToPostChanges(
   onChange: () => void,
   onStatus?: (status: RealtimeStatus) => void

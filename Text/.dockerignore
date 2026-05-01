@@ -1,0 +1,7 @@
+text/models/
+pics/
+**/__pycache__/
+**/*.pyc
+.git/
+wiqaya-website/node_modules/
+wiqaya-website/.next/

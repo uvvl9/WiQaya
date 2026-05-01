@@ -1,7 +1,9 @@
+// ── Core Domain Types ────────────────────────────────────────────────────────
 export type RiskLevel = 'safe' | 'low' | 'medium' | 'high';
 export type ContentType = 'Violence' | 'Harassment' | 'Hate' | 'Sexual' | 'Selfharm';
 export type Page = 'Landing' | 'Dashboard' | 'Guideline';
 
+// Maps Supabase integer IDs → risk level strings (matches the risk_level DB table)
 export const RISK_ID_TO_LEVEL: Record<number, RiskLevel> = {
   1: 'safe',
   2: 'low',
@@ -9,6 +11,7 @@ export const RISK_ID_TO_LEVEL: Record<number, RiskLevel> = {
   4: 'high',
 };
 
+// Maps Supabase integer IDs → content type names (matches the content_type DB table)
 export const TYPE_ID_TO_NAME: Record<number, ContentType> = {
   1: 'Violence',
   2: 'Harassment',
@@ -33,6 +36,7 @@ export const TYPE_NAME_TO_ID: Record<ContentType, number> = {
   Selfharm: 5,
 };
 
+// ── Database Row Types ───────────────────────────────────────────────────────
 export interface PostRow {
   post_id: number;
   overall_risk_id: number | null;
@@ -71,6 +75,8 @@ export interface RadarPoint {
   previous: number;
 }
 
+// ── Dashboard Data Shape ─────────────────────────────────────────────────────
+// Complete object passed to all charts and KPI cards in the dashboard.
 export interface DashboardData {
   kpis: KpiStats;
   riskDistribution: RiskSlice[];

@@ -1,3 +1,4 @@
+// Supabase client — throttled to 5 realtime events/second to avoid flooding the dashboard.
 import { createClient } from '@supabase/supabase-js';
 
 const url = import.meta.env.VITE_SUPABASE_URL as string | undefined;

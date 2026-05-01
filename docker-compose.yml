@@ -1,0 +1,27 @@
+services:
+  text-api:
+    build:
+      context: ./text
+      dockerfile: Dockerfile
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./text/models:/app/models:ro
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+    restart: unless-stopped
+
+  image-api:
+    build:
+      context: ./Image
+      dockerfile: Dockerfile
+    ports:
+      - "5001:5001"
+    env_file:
+      - ./Image/.env
+    restart: unless-stopped
