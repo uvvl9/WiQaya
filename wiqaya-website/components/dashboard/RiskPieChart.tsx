@@ -1,13 +1,14 @@
 import React from 'react';
 import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip } from 'recharts';
 import { motion } from 'motion/react';
-import { RiskSlice } from '../../types';
+import { RiskSlice, TimeWindow } from '../../types';
 import { RISK_COLORS } from '../../constants';
 import { useLocale } from '../../lib/LocaleContext';
 import { TranslationKey } from '../../lib/translations';
 
 interface Props {
   data: RiskSlice[];
+  window?: TimeWindow;
 }
 
 const LEVEL_KEY: Record<'Low' | 'Medium' | 'High', TranslationKey> = {
@@ -16,9 +17,10 @@ const LEVEL_KEY: Record<'Low' | 'Medium' | 'High', TranslationKey> = {
   High: 'chart.risk.legend.high',
 };
 
-const RiskPieChart: React.FC<Props> = ({ data }) => {
+const RiskPieChart: React.FC<Props> = ({ data, window = 'week' }) => {
   const { t } = useLocale();
   const total = data.reduce((s, d) => s + d.value, 0);
+  const subtitleKey = window === 'month' ? 'chart.risk.subtitle.month' : 'chart.risk.subtitle';
 
   const renderTooltip = (props: { active?: boolean; payload?: readonly unknown[] }) => {
     const { active, payload } = props;
@@ -54,7 +56,7 @@ const RiskPieChart: React.FC<Props> = ({ data }) => {
       <div className="flex items-center justify-between mb-2">
         <div>
           <h3 className="text-base font-semibold text-white">{t('chart.risk.title')}</h3>
-          <p className="text-xs text-gray-500 mt-0.5">{t('chart.risk.subtitle')}</p>
+          <p className="text-xs text-gray-500 mt-0.5">{t(subtitleKey)}</p>
         </div>
       </div>
 

@@ -10,6 +10,7 @@ import {
   WeeklyIncident,
   TypeCount,
   RadarPoint,
+  TimeWindow,
 } from '../types';
 
 // ── Date Utilities ────────────────────────────────────────────────────────────
@@ -28,8 +29,12 @@ const addDays = (d: Date, n: number) => {
 
 const dayKey = (d: Date) => d.toISOString().slice(0, 10);
 
-const shortLabel = (d: Date) =>
-  d.toLocaleDateString('en-US', { weekday: 'short', day: 'numeric' });
+// Week mode shows weekday + day ("Mon 5"); month mode shows month + day ("May 5")
+// since 30 weekday labels would overflow the X axis.
+const shortLabel = (d: Date, window: TimeWindow = 'week') =>
+  window === 'month'
+    ? d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
+    : d.toLocaleDateString('en-US', { weekday: 'short', day: 'numeric' });
 
 // Supabase stores `analyzed_at` as TIMESTAMP (without time zone) with NOW() = UTC.
 // PostgREST returns the value without a trailing `Z`, so new Date() parses it
@@ -41,16 +46,22 @@ const parseTimestamp = (s: string): Date => {
 };
 
 // ── Main Data Fetch ───────────────────────────────────────────────────────────
-// Queries the last 14 days of posts and aggregates them into all dashboard metrics.
-export async function fetchDashboardData(): Promise<DashboardData> {
-  // Define time windows: today, current 7-day week, previous 7-day week
+// Queries the last N×2 days of posts and aggregates them into all dashboard metrics,
+// where N = 7 (week) or 30 (month). Two periods are fetched so the radar chart can
+// compare the current period against the previous one.
+export async function fetchDashboardData(
+  window: TimeWindow = 'week'
+): Promise<DashboardData> {
+  const periodDays = window === 'month' ? 30 : 7;
+
+  // Define time windows: today, current period, previous period
   const now = new Date();
   const startToday = startOfDay(now);
-  const startWeek = addDays(startToday, -6);
-  const startPrevWeek = addDays(startToday, -13);
-  const startWindow = startPrevWeek; // fetch 14 days so radar can compare both weeks
+  const startCurrent = addDays(startToday, -(periodDays - 1));
+  const startPrev = addDays(startToday, -(periodDays * 2 - 1));
+  const startWindow = startPrev; // fetch two periods so radar can compare
 
-  // Fetch posts with their text and image content types for the past 14 days
+  // Fetch posts with their text and image content types for the past 2×periodDays
   const { data: recent, error: recentErr } = await supabase
     .from('post')
     .select(
@@ -75,30 +86,30 @@ export async function fetchDashboardData(): Promise<DashboardData> {
     return t >= startToday && isHarmful(r);
   }).length;
 
-  // KPI 3: % of this week's posts that are harmful
-  const thisWeek = rows.filter((r) => parseTimestamp(r.analyzed_at) >= startWeek);
-  const thisWeekHarmful = thisWeek.filter(isHarmful).length;
-  const harmfulPercentWeek = thisWeek.length
-    ? Math.round((thisWeekHarmful / thisWeek.length) * 100)
+  // KPI 3: % of current period's posts that are harmful
+  const thisPeriod = rows.filter((r) => parseTimestamp(r.analyzed_at) >= startCurrent);
+  const thisPeriodHarmful = thisPeriod.filter(isHarmful).length;
+  const harmfulPercentWeek = thisPeriod.length
+    ? Math.round((thisPeriodHarmful / thisPeriod.length) * 100)
     : 0;
 
-  // Aggregate content-type counts for this week and previous week (used by radar chart)
-  const typeCountsThisWeek: Record<ContentType, number> = freshTypeMap();
-  const typeCountsPrevWeek: Record<ContentType, number> = freshTypeMap();
+  // Aggregate content-type counts for current and previous periods (used by radar chart)
+  const typeCountsCurrent: Record<ContentType, number> = freshTypeMap();
+  const typeCountsPrev: Record<ContentType, number> = freshTypeMap();
 
   for (const r of rows) {
     const t = parseTimestamp(r.analyzed_at);
-    const bucket = t >= startWeek ? typeCountsThisWeek : typeCountsPrevWeek;
+    const bucket = t >= startCurrent ? typeCountsCurrent : typeCountsPrev;
     const types = collectPostTypes(r);
     for (const name of types) bucket[name] += 1;
   }
 
-  // KPI 4: content type with the highest count this week
+  // KPI 4: content type with the highest count this period
   let trendingType: ContentType | null = null;
   let trendingMax = 0;
   for (const ct of CONTENT_TYPES) {
-    if (typeCountsThisWeek[ct] > trendingMax) {
-      trendingMax = typeCountsThisWeek[ct];
+    if (typeCountsCurrent[ct] > trendingMax) {
+      trendingMax = typeCountsCurrent[ct];
       trendingType = ct;
     }
   }
@@ -109,7 +120,7 @@ export async function fetchDashboardData(): Promise<DashboardData> {
     { name: 'Medium', value: 0 },
     { name: 'High', value: 0 },
   ];
-  for (const r of thisWeek) {
+  for (const r of thisPeriod) {
     const id = r.overall_risk_id ?? r.text_risk_id;
     const lvl = id ? RISK_ID_TO_LEVEL[id] : null;
     if (lvl === 'low') riskDistribution[0].value += 1;
@@ -118,18 +129,18 @@ export async function fetchDashboardData(): Promise<DashboardData> {
     else if (collectPostTypes(r).size > 0) riskDistribution[0].value += 1;
   }
 
-  // Build daily incident buckets for the 7-day line chart
+  // Build daily incident buckets for the line chart (7 or 30 buckets)
   const weeklyIncidents: WeeklyIncident[] = [];
-  for (let i = 6; i >= 0; i--) {
+  for (let i = periodDays - 1; i >= 0; i--) {
     const d = addDays(startToday, -i);
     weeklyIncidents.push({
       date: dayKey(d),
-      dateLabel: shortLabel(d),
+      dateLabel: shortLabel(d, window),
       incidents: 0,
     });
   }
   const indexByDate = new Map(weeklyIncidents.map((w, idx) => [w.date, idx]));
-  for (const r of thisWeek) {
+  for (const r of thisPeriod) {
     if (!isHarmful(r)) continue;
     const k = dayKey(startOfDay(parseTimestamp(r.analyzed_at)));
     const idx = indexByDate.get(k);
@@ -139,14 +150,14 @@ export async function fetchDashboardData(): Promise<DashboardData> {
   // Per-type counts for the bar chart
   const typeBreakdown: TypeCount[] = CONTENT_TYPES.map((name) => ({
     name,
-    count: typeCountsThisWeek[name],
+    count: typeCountsCurrent[name],
   }));
 
-  // Radar chart: compare this week vs previous week per content type
+  // Radar chart: compare current period vs previous period per content type
   const riskRadar: RadarPoint[] = CONTENT_TYPES.map((name) => ({
     type: name,
-    current: typeCountsThisWeek[name],
-    previous: typeCountsPrevWeek[name],
+    current: typeCountsCurrent[name],
+    previous: typeCountsPrev[name],
   }));
 
   return {

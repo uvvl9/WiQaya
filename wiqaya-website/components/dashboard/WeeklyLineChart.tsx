@@ -9,16 +9,22 @@ import {
   CartesianGrid,
 } from 'recharts';
 import { motion } from 'motion/react';
-import { WeeklyIncident } from '../../types';
+import { WeeklyIncident, TimeWindow } from '../../types';
 import { useLocale } from '../../lib/LocaleContext';
 
 interface Props {
   data: WeeklyIncident[];
+  window?: TimeWindow;
 }
 
-const WeeklyLineChart: React.FC<Props> = ({ data }) => {
+const WeeklyLineChart: React.FC<Props> = ({ data, window = 'week' }) => {
   const { t } = useLocale();
   const total = data.reduce((s, d) => s + d.incidents, 0);
+  const isMonth = window === 'month';
+  const titleKey = isMonth ? 'chart.weekly.title.month' : 'chart.weekly.title';
+  const subtitleKey = isMonth ? 'chart.weekly.subtitle.month' : 'chart.weekly.subtitle';
+  // Thin out X-axis labels in 30-day mode so they don't overlap (every 5th tick)
+  const xTickInterval = isMonth ? 4 : 0;
 
   const tooltip = (props: { active?: boolean; payload?: readonly unknown[]; label?: string | number }) => {
     const { active, payload, label } = props;
@@ -43,8 +49,8 @@ const WeeklyLineChart: React.FC<Props> = ({ data }) => {
     >
       <div className="flex items-start justify-between mb-3">
         <div>
-          <h3 className="text-base font-semibold text-white">{t('chart.weekly.title')}</h3>
-          <p className="text-xs text-gray-500 mt-0.5">{t('chart.weekly.subtitle')}</p>
+          <h3 className="text-base font-semibold text-white">{t(titleKey)}</h3>
+          <p className="text-xs text-gray-500 mt-0.5">{t(subtitleKey)}</p>
         </div>
         <div className="text-end">
           <p className="text-2xl font-bold text-white tabular-nums">
@@ -72,6 +78,8 @@ const WeeklyLineChart: React.FC<Props> = ({ data }) => {
               fontSize={11}
               tickLine={false}
               axisLine={false}
+              interval={xTickInterval}
+              minTickGap={isMonth ? 8 : 0}
             />
             <YAxis
               stroke="#6b7280"
@@ -87,7 +95,7 @@ const WeeklyLineChart: React.FC<Props> = ({ data }) => {
               stroke="#00A99D"
               strokeWidth={2.5}
               fill="url(#weekly-fill)"
-              dot={{ fill: '#00A99D', r: 3, strokeWidth: 0 }}
+              dot={isMonth ? false : { fill: '#00A99D', r: 3, strokeWidth: 0 }}
               activeDot={{ r: 5, stroke: '#0D1117', strokeWidth: 2 }}
             />
           </AreaChart>

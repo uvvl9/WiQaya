@@ -9,16 +9,21 @@ import {
   Legend,
 } from 'recharts';
 import { motion } from 'motion/react';
-import { RadarPoint } from '../../types';
+import { RadarPoint, TimeWindow } from '../../types';
 import { useLocale } from '../../lib/LocaleContext';
 import { TranslationKey } from '../../lib/translations';
 
 interface Props {
   data: RadarPoint[];
+  window?: TimeWindow;
 }
 
-const RiskRadarChart: React.FC<Props> = ({ data }) => {
+const RiskRadarChart: React.FC<Props> = ({ data, window = 'week' }) => {
   const { t } = useLocale();
+  const isMonth = window === 'month';
+  const subtitleKey = isMonth ? 'chart.radar.subtitle.month' : 'chart.radar.subtitle';
+  const currentLabel = t(isMonth ? 'chart.radar.thisMonth' : 'chart.radar.thisWeek');
+  const previousLabel = t(isMonth ? 'chart.radar.previousMonth' : 'chart.radar.previous');
 
   const localizedData = data.map((d) => ({
     ...d,
@@ -36,8 +41,7 @@ const RiskRadarChart: React.FC<Props> = ({ data }) => {
           <div key={p.name ?? i} className="flex items-center gap-2 text-gray-300">
             <span className="w-2 h-2 rounded-full" style={{ background: p.color }} />
             <span className="tabular-nums">
-              {p.name === 'current' ? t('chart.radar.thisWeek') : t('chart.radar.previous')}
-              : {p.value}
+              {p.name === 'current' ? currentLabel : previousLabel}: {p.value}
             </span>
           </div>
         ))}
@@ -55,7 +59,7 @@ const RiskRadarChart: React.FC<Props> = ({ data }) => {
       <div className="flex items-start justify-between mb-3">
         <div>
           <h3 className="text-base font-semibold text-white">{t('chart.radar.title')}</h3>
-          <p className="text-xs text-gray-500 mt-0.5">{t('chart.radar.subtitle')}</p>
+          <p className="text-xs text-gray-500 mt-0.5">{t(subtitleKey)}</p>
         </div>
       </div>
 
@@ -88,7 +92,7 @@ const RiskRadarChart: React.FC<Props> = ({ data }) => {
             <Legend
               iconType="circle"
               wrapperStyle={{ fontSize: 11, color: '#9ca3af' }}
-              formatter={(v) => (v === 'current' ? t('chart.radar.thisWeek') : t('chart.radar.previous'))}
+              formatter={(v) => (v === 'current' ? currentLabel : previousLabel)}
             />
           </RadarChart>
         </ResponsiveContainer>

@@ -1,9 +1,10 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { motion } from 'motion/react';
 import { useDashboardData } from '../lib/useDashboardData';
 import { useLocale } from '../lib/LocaleContext';
 import { TranslationKey } from '../lib/translations';
 import { generateReport } from '../lib/report';
+import { TimeWindow } from '../types';
 import KPICard from './dashboard/KPICard';
 import RiskPieChart from './dashboard/RiskPieChart';
 import WeeklyLineChart from './dashboard/WeeklyLineChart';
@@ -44,13 +45,15 @@ const statusMeta: Record<
 };
 
 const Dashboard: React.FC = () => {
-  const { data, loading, error, pulse, status, refresh } = useDashboardData();
+  const [window, setWindow] = useState<TimeWindow>('week');
+  const { data, loading, error, pulse, status, refresh } = useDashboardData(window);
   const { t, locale } = useLocale();
   const meta = statusMeta[status] ?? statusMeta.connecting;
+  const isMonth = window === 'month';
 
   const onGenerateReport = () => {
     if (!data) return;
-    generateReport({ data, locale, t });
+    generateReport({ data, locale, t, window });
   };
 
   if (loading && !data) {
@@ -135,7 +138,43 @@ const Dashboard: React.FC = () => {
           <h1 className="text-3xl font-bold text-white">{t('dashboard.title')}</h1>
           <p className="text-sm text-gray-400 mt-1">{t('dashboard.subtitle')}</p>
         </div>
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-3 flex-wrap justify-end">
+          <div
+            role="group"
+            aria-label={t('dashboard.window.label')}
+            className="relative inline-flex items-center p-1 rounded-xl glass-card ring-1 ring-white/5"
+          >
+            {(['week', 'month'] as const).map((w) => {
+              const active = window === w;
+              return (
+                <button
+                  key={w}
+                  type="button"
+                  onClick={() => setWindow(w)}
+                  aria-pressed={active ? 'true' : 'false'}
+                  title={t(`dashboard.window.${w}.title` as TranslationKey)}
+                  className="relative px-4 py-1.5 text-xs font-semibold rounded-lg transition-colors"
+                >
+                  {active && (
+                    <motion.span
+                      layoutId="window-toggle-pill"
+                      transition={{ type: 'spring', stiffness: 380, damping: 32 }}
+                      className="absolute inset-0 rounded-lg bg-[color:var(--color-brand-secondary)] shadow-md shadow-[color:var(--color-brand-secondary)]/30"
+                    />
+                  )}
+                  <span
+                    className={
+                      active
+                        ? 'relative text-[color:var(--color-bg-dark)]'
+                        : 'relative text-gray-400 hover:text-white transition-colors'
+                    }
+                  >
+                    {t(`dashboard.window.${w}` as TranslationKey)}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
           <div className="text-end text-xs text-gray-500">
             {t('dashboard.lastUpdated')}
             <div className="text-sm text-gray-300 font-mono tabular-nums mt-0.5">
@@ -178,9 +217,9 @@ const Dashboard: React.FC = () => {
           delay={0.05}
         />
         <KPICard
-          title={t('kpi.harmfulWeek')}
+          title={t(isMonth ? 'kpi.harmfulMonth' : 'kpi.harmfulWeek')}
           value={`${data.kpis.harmfulPercentWeek}%`}
-          sublabel={t('kpi.harmfulWeek.sub')}
+          sublabel={t(isMonth ? 'kpi.harmfulMonth.sub' : 'kpi.harmfulWeek.sub')}
           accent="#F59E0B"
           icon={<PercentIcon className="w-5 h-5" />}
           delay={0.1}
@@ -188,7 +227,7 @@ const Dashboard: React.FC = () => {
         <KPICard
           title={t('kpi.trendingType')}
           value={trendingTypeLabel}
-          sublabel={t('kpi.trendingType.sub')}
+          sublabel={t(isMonth ? 'kpi.trendingType.sub.month' : 'kpi.trendingType.sub')}
           accent="#FFC72C"
           icon={<TrendUpIcon className="w-5 h-5" />}
           delay={0.15}
@@ -197,19 +236,19 @@ const Dashboard: React.FC = () => {
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 mb-4">
         <div className="lg:col-span-1">
-          <RiskPieChart data={data.riskDistribution} />
+          <RiskPieChart data={data.riskDistribution} window={window} />
         </div>
         <div className="lg:col-span-2">
-          <WeeklyLineChart data={data.weeklyIncidents} />
+          <WeeklyLineChart data={data.weeklyIncidents} window={window} />
         </div>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
         <div className="lg:col-span-2">
-          <TypeBarChart data={data.typeBreakdown} />
+          <TypeBarChart data={data.typeBreakdown} window={window} />
         </div>
         <div className="lg:col-span-1">
-          <RiskRadarChart data={data.riskRadar} />
+          <RiskRadarChart data={data.riskRadar} window={window} />
         </div>
       </div>
 

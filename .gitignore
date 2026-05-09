@@ -32,3 +32,6 @@ Thumbs.db
 # Logs
 *.log
 wandb/
+
+# n8n workflow (contains API keys)
+n8n_workflow_wiqaya_v2.json

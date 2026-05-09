@@ -10,17 +10,19 @@ import {
   CartesianGrid,
 } from 'recharts';
 import { motion } from 'motion/react';
-import { TypeCount } from '../../types';
+import { TypeCount, TimeWindow } from '../../types';
 import { TYPE_COLORS } from '../../constants';
 import { useLocale } from '../../lib/LocaleContext';
 import { TranslationKey } from '../../lib/translations';
 
 interface Props {
   data: TypeCount[];
+  window?: TimeWindow;
 }
 
-const TypeBarChart: React.FC<Props> = ({ data }) => {
+const TypeBarChart: React.FC<Props> = ({ data, window = 'week' }) => {
   const { t } = useLocale();
+  const subtitleKey = window === 'month' ? 'chart.types.subtitle.month' : 'chart.types.subtitle';
 
   const localizedData = data.map((d) => ({
     ...d,
@@ -57,7 +59,7 @@ const TypeBarChart: React.FC<Props> = ({ data }) => {
       <div className="flex items-center justify-between mb-3">
         <div>
           <h3 className="text-base font-semibold text-white">{t('chart.types.title')}</h3>
-          <p className="text-xs text-gray-500 mt-0.5">{t('chart.types.subtitle')}</p>
+          <p className="text-xs text-gray-500 mt-0.5">{t(subtitleKey)}</p>
         </div>
       </div>
 

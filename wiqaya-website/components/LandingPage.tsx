@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { motion } from 'motion/react';
 import { Page } from '../types';
 import {
@@ -13,6 +13,15 @@ import {
 } from '../constants';
 import { useLocale } from '../lib/LocaleContext';
 import { TranslationKey } from '../lib/translations';
+import { supabase } from '../lib/supabase';
+
+// Compact number formatter: 1234 → "1.2K", 12345 → "12.3K", 1234567 → "1.2M"
+function formatCompact(n: number | null): string {
+  if (n === null) return '—';
+  if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M`;
+  if (n >= 1_000) return `${(n / 1_000).toFixed(1)}K`;
+  return String(n);
+}
 
 interface Props {
   onNavigate: (page: Page) => void;
@@ -22,6 +31,21 @@ const LandingPage: React.FC<Props> = ({ onNavigate }) => {
   const { t, dir } = useLocale();
   const isRtl = dir === 'rtl';
 
+  // Live total-scanned count from Supabase — replaces the old static training-samples stat
+  const [totalScanned, setTotalScanned] = useState<number | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    supabase
+      .from('post')
+      .select('*', { count: 'exact', head: true })
+      .then(({ count }) => {
+        if (!cancelled) setTotalScanned(count ?? 0);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   const pipelineSteps: { titleKey: TranslationKey; descKey: TranslationKey; icon: React.ReactNode; color: string }[] = [
     { titleKey: 'landing.pipeline.step.x.title', descKey: 'landing.pipeline.step.x.desc', icon: <FlagIcon className="w-6 h-6" />, color: '#1DA1F2' },
     { titleKey: 'landing.pipeline.step.ai.title', descKey: 'landing.pipeline.step.ai.desc', icon: <BrainIcon className="w-6 h-6" />, color: '#00A99D' },
@@ -30,7 +54,7 @@ const LandingPage: React.FC<Props> = ({ onNavigate }) => {
   ];
 
   const stats: { valueKey?: TranslationKey; value?: string; labelKey: TranslationKey }[] = [
-    { value: '11.3K', labelKey: 'landing.stats.samples' },
+    { value: formatCompact(totalScanned), labelKey: 'landing.stats.scanned' },
     { value: '4', labelKey: 'landing.stats.severity' },
     { value: '5', labelKey: 'landing.stats.types' },
     { valueKey: 'landing.stats.pollingValue', labelKey: 'landing.stats.polling' },
@@ -122,7 +146,7 @@ const LandingPage: React.FC<Props> = ({ onNavigate }) => {
                 <p className="text-xs text-gray-400 mt-1">{t(step.descKey)}</p>
               </div>
               {i < pipelineSteps.length - 1 && (
-                <div className="hidden md:block absolute top-7 -right-4 text-gray-600">
+                <div className={`hidden md:block absolute top-7 ${isRtl ? '-left-4' : '-right-4'} text-gray-600`}>
                   <ArrowRightIcon className={`w-5 h-5 ${isRtl ? 'rotate-180' : ''}`} />
                 </div>
               )}

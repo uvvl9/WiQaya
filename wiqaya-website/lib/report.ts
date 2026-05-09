@@ -1,17 +1,18 @@
-import { DashboardData } from '../types';
+import { DashboardData, TimeWindow } from '../types';
 import { Locale, TranslationKey } from './translations';
 
 interface GenerateReportArgs {
   data: DashboardData;
   locale: Locale;
   t: (key: TranslationKey) => string;
+  window?: TimeWindow;
 }
 
 const RISK_COLORS = ['#F59E0B', '#FB923C', '#DC2626'] as const;
 
 // Opens a print-ready HTML report in a new browser window.
-// Supports RTL layout for Arabic locale and auto-triggers the print dialog on load.
-export function generateReport({ data, locale, t }: GenerateReportArgs): void {
+// Supports RTL layout for Arabic locale; user clicks the in-page Print button to save as PDF.
+export function generateReport({ data, locale, t, window: timeWindow = 'week' }: GenerateReportArgs): void {
   const win = window.open('about:blank', '_blank', 'width=960,height=1200');
   if (!win) {
     alert(t('report.popup.blocked'));
@@ -22,10 +23,12 @@ export function generateReport({ data, locale, t }: GenerateReportArgs): void {
   const dir = isRtl ? 'rtl' : 'ltr';
   const lang = isRtl ? 'ar' : 'en';
   const intlLocale = isRtl ? 'ar-EG' : 'en-US';
+  const isMonth = timeWindow === 'month';
+  const periodDays = isMonth ? 30 : 7;
 
   const now = new Date();
-  const startWeek = new Date(now);
-  startWeek.setDate(now.getDate() - 6);
+  const startPeriod = new Date(now);
+  startPeriod.setDate(now.getDate() - (periodDays - 1));
 
   const generatedLabel = now.toLocaleString(intlLocale, {
     year: 'numeric',
@@ -36,7 +39,17 @@ export function generateReport({ data, locale, t }: GenerateReportArgs): void {
   });
   const fmtDate = (d: Date) =>
     d.toLocaleDateString(intlLocale, { year: 'numeric', month: 'short', day: '2-digit' });
-  const periodLabel = `${fmtDate(startWeek)} — ${fmtDate(now)}`;
+  const periodLabel = `${fmtDate(startPeriod)} — ${fmtDate(now)}`;
+
+  const subtitleKey: TranslationKey = isMonth ? 'report.subtitle.month' : 'report.subtitle.week';
+  const riskHeadingKey: TranslationKey = isMonth ? 'report.risk.heading.month' : 'report.risk.heading.week';
+  const dailyHeadingKey: TranslationKey = isMonth ? 'report.weekly.heading.month' : 'report.weekly.heading.week';
+  const typesHeadingKey: TranslationKey = isMonth ? 'report.types.heading.month' : 'report.types.heading.week';
+  const compareHeadingKey: TranslationKey = isMonth ? 'report.compare.heading.month' : 'report.compare.heading.week';
+  const thisColKey: TranslationKey = isMonth ? 'report.col.thisMonth' : 'report.col.thisWeek';
+  const harmfulKpiKey: TranslationKey = isMonth ? 'kpi.harmfulMonth' : 'kpi.harmfulWeek';
+  const harmfulKpiSubKey: TranslationKey = isMonth ? 'kpi.harmfulMonth.sub' : 'kpi.harmfulWeek.sub';
+  const trendingSubKey: TranslationKey = isMonth ? 'kpi.trendingType.sub.month' : 'kpi.trendingType.sub';
 
   const totalHarmful = data.riskDistribution.reduce((s, r) => s + r.value, 0);
   const totalIncidents = data.weeklyIncidents.reduce((s, w) => s + w.incidents, 0);
@@ -132,7 +145,7 @@ export function generateReport({ data, locale, t }: GenerateReportArgs): void {
         </svg>
         <div>
           <h1>${esc(t('report.title'))}</h1>
-          <p>${esc(t('report.subtitle'))}</p>
+          <p>${esc(t(subtitleKey))}</p>
         </div>
       </div>
       <div class="meta">
@@ -154,18 +167,18 @@ export function generateReport({ data, locale, t }: GenerateReportArgs): void {
         <div class="sub">${esc(t('kpi.totalScanned.sub'))}</div>
       </div>
       <div class="kpi">
-        <div class="label">${esc(t('kpi.harmfulWeek'))}</div>
+        <div class="label">${esc(t(harmfulKpiKey))}</div>
         <div class="value">${data.kpis.harmfulPercentWeek}%</div>
-        <div class="sub">${esc(t('kpi.harmfulWeek.sub'))}</div>
+        <div class="sub">${esc(t(harmfulKpiSubKey))}</div>
       </div>
       <div class="kpi">
         <div class="label">${esc(t('kpi.trendingType'))}</div>
         <div class="value" style="font-size:16px;">${esc(trendingLabel)}</div>
-        <div class="sub">${esc(t('kpi.trendingType.sub'))}</div>
+        <div class="sub">${esc(t(trendingSubKey))}</div>
       </div>
     </div>
 
-    <h2>${esc(t('report.risk.heading'))}</h2>
+    <h2>${esc(t(riskHeadingKey))}</h2>
     <table>
       <thead><tr>
         <th>${esc(t('report.col.level'))}</th>
@@ -190,7 +203,7 @@ export function generateReport({ data, locale, t }: GenerateReportArgs): void {
       </tr></tfoot>
     </table>
 
-    <h2>${esc(t('report.weekly.heading'))}</h2>
+    <h2>${esc(t(dailyHeadingKey))}</h2>
     <table>
       <thead><tr>
         <th>${esc(t('report.col.day'))}</th>
@@ -207,7 +220,7 @@ export function generateReport({ data, locale, t }: GenerateReportArgs): void {
       </tr></tfoot>
     </table>
 
-    <h2>${esc(t('report.types.heading'))}</h2>
+    <h2>${esc(t(typesHeadingKey))}</h2>
     <table>
       <thead><tr>
         <th>${esc(t('report.col.category'))}</th>
@@ -232,11 +245,11 @@ export function generateReport({ data, locale, t }: GenerateReportArgs): void {
       </tr></tfoot>
     </table>
 
-    <h2>${esc(t('report.compare.heading'))}</h2>
+    <h2>${esc(t(compareHeadingKey))}</h2>
     <table>
       <thead><tr>
         <th>${esc(t('report.col.category'))}</th>
-        <th>${esc(t('report.col.thisWeek'))}</th>
+        <th>${esc(t(thisColKey))}</th>
         <th>${esc(t('report.col.previous'))}</th>
         <th>${esc(t('report.col.change'))}</th>
       </tr></thead>
@@ -258,11 +271,6 @@ export function generateReport({ data, locale, t }: GenerateReportArgs): void {
 
     <div class="footer">${esc(t('report.footer'))}</div>
   </div>
-  <script>
-    window.addEventListener('load', function () {
-      setTimeout(function () { window.focus(); window.print(); }, 250);
-    });
-  </script>
 </body>
 </html>`;
 
