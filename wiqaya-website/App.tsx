@@ -11,13 +11,49 @@ import { LocaleProvider } from './lib/LocaleContext';
 
 // ── AppShell ──────────────────────────────────────────────────────────────────
 // Handles client-side routing between Landing, Dashboard, and Guideline pages.
+// Uses the URL hash so a browser refresh keeps the user on the same page and
+// the browser back/forward buttons behave naturally.
+const HASH_TO_PAGE: Record<string, Page> = {
+  '': 'Landing',
+  '#/': 'Landing',
+  '#/landing': 'Landing',
+  '#/dashboard': 'Dashboard',
+  '#/guideline': 'Guideline',
+};
+const PAGE_TO_HASH: Record<Page, string> = {
+  Landing: '#/',
+  Dashboard: '#/dashboard',
+  Guideline: '#/guideline',
+};
+
+function pageFromHash(hash: string): Page {
+  return HASH_TO_PAGE[hash.toLowerCase()] ?? 'Landing';
+}
+
 const AppShell: React.FC = () => {
-  const [page, setPage] = useState<Page>('Landing');
+  const [page, setPage] = useState<Page>(() =>
+    typeof window === 'undefined' ? 'Landing' : pageFromHash(window.location.hash)
+  );
 
   // Scroll to top on every page transition
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }, [page]);
+
+  // Keep the URL hash in sync with the current page so refresh preserves it
+  useEffect(() => {
+    const target = PAGE_TO_HASH[page];
+    if (window.location.hash !== target) {
+      window.history.replaceState(null, '', target);
+    }
+  }, [page]);
+
+  // React to browser back/forward (or manual hash edits)
+  useEffect(() => {
+    const onHashChange = () => setPage(pageFromHash(window.location.hash));
+    window.addEventListener('hashchange', onHashChange);
+    return () => window.removeEventListener('hashchange', onHashChange);
+  }, []);
 
   const navigate = (p: Page) => setPage(p);
 

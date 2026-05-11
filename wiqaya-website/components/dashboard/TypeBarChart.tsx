@@ -10,7 +10,7 @@ import {
   CartesianGrid,
 } from 'recharts';
 import { motion } from 'motion/react';
-import { TypeCount, TimeWindow } from '../../types';
+import { ContentType, TypeCount, TimeWindow } from '../../types';
 import { TYPE_COLORS } from '../../constants';
 import { useLocale } from '../../lib/LocaleContext';
 import { TranslationKey } from '../../lib/translations';
@@ -18,9 +18,10 @@ import { TranslationKey } from '../../lib/translations';
 interface Props {
   data: TypeCount[];
   window?: TimeWindow;
+  selectedType?: ContentType | null;
 }
 
-const TypeBarChart: React.FC<Props> = ({ data, window = 'week' }) => {
+const TypeBarChart: React.FC<Props> = ({ data, window = 'week', selectedType = null }) => {
   const { t } = useLocale();
   const subtitleKey = window === 'month' ? 'chart.types.subtitle.month' : 'chart.types.subtitle';
 
@@ -83,9 +84,16 @@ const TypeBarChart: React.FC<Props> = ({ data, window = 'week' }) => {
             />
             <Tooltip content={tooltip} cursor={{ fill: 'rgba(0, 169, 157, 0.06)' }} />
             <Bar dataKey="count" radius={[8, 8, 0, 0]}>
-              {localizedData.map((entry) => (
-                <Cell key={entry.name} fill={TYPE_COLORS[entry.name]} />
-              ))}
+              {localizedData.map((entry) => {
+                const dimmed = selectedType !== null && entry.name !== selectedType;
+                return (
+                  <Cell
+                    key={entry.name}
+                    fill={TYPE_COLORS[entry.name]}
+                    fillOpacity={dimmed ? 0.25 : 1}
+                  />
+                );
+              })}
             </Bar>
           </BarChart>
         </ResponsiveContainer>

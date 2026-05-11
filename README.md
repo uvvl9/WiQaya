@@ -197,6 +197,30 @@ python src/evaluation/predict.py
 
 ---
 
+## Run with Docker
+
+Two things must exist on the machine before `docker compose up`:
+
+1. The trained models, copied into:
+   ```
+   Text/models/level-model/final/
+   Text/models/type-model/final/
+   ```
+2. `image/.env` containing:
+   ```
+   OPENROUTER_API_KEY=sk-or-...
+   ```
+
+Then start both APIs:
+
+```powershell
+docker compose up -d --build
+```
+
+`text-api` runs on `http://localhost:8000` (needs an NVIDIA GPU + NVIDIA Container Toolkit) and `image-api` runs on `http://localhost:5001`. Hit `/health` on either to confirm.
+
+---
+
 ## Full System Integration (Planned)
 
 - **n8n** fetches tweets from X API → sends to text and image APIs → saves to Supabase

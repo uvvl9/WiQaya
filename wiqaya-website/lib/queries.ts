@@ -45,21 +45,27 @@ const parseTimestamp = (s: string): Date => {
   return new Date(s + 'Z');
 };
 
-// ── Main Data Fetch ───────────────────────────────────────────────────────────
-// Queries the last N×2 days of posts and aggregates them into all dashboard metrics,
-// where N = 7 (week) or 30 (month). Two periods are fetched so the radar chart can
-// compare the current period against the previous one.
-export async function fetchDashboardData(
+// ── Raw input shape ───────────────────────────────────────────────────────────
+// Returned by fetchDashboardRaw() and consumed by aggregateDashboardData(). Keeping
+// the raw rows in memory lets the dashboard re-aggregate locally when the user
+// changes the type filter — no extra Supabase round-trip needed.
+export interface DashboardRawInput {
+  rows: PostRow[];
+  totalScanned: number;
+  window: TimeWindow;
+  fetchedAt: Date;
+}
+
+// ── Raw Fetch ─────────────────────────────────────────────────────────────────
+// Pulls the raw rows + total count from Supabase. No aggregation happens here.
+export async function fetchDashboardRaw(
   window: TimeWindow = 'week'
-): Promise<DashboardData> {
+): Promise<DashboardRawInput> {
   const periodDays = window === 'month' ? 30 : 7;
 
-  // Define time windows: today, current period, previous period
   const now = new Date();
   const startToday = startOfDay(now);
-  const startCurrent = addDays(startToday, -(periodDays - 1));
-  const startPrev = addDays(startToday, -(periodDays * 2 - 1));
-  const startWindow = startPrev; // fetch two periods so radar can compare
+  const startWindow = addDays(startToday, -(periodDays * 2 - 1)); // fetch two periods so radar can compare
 
   // Fetch posts with their text and image content types for the past 2×periodDays
   const { data: recent, error: recentErr } = await supabase
@@ -80,23 +86,45 @@ export async function fetchDashboardData(
 
   if (countErr) throw countErr;
 
-  // KPI 1: harmful posts detected today
+  return {
+    rows,
+    totalScanned: totalScanned ?? 0,
+    window,
+    fetchedAt: now,
+  };
+}
+
+// ── Aggregation ───────────────────────────────────────────────────────────────
+// Pure function: builds DashboardData from raw rows. When typeFilter is set, the
+// pie chart and the line chart restrict to posts containing that type. KPI cards,
+// type bar chart, and radar chart stay anchored on the unfiltered totals so the
+// user keeps the global context while drilling into one type.
+export function aggregateDashboardData(
+  input: DashboardRawInput,
+  typeFilter: ContentType | null = null
+): DashboardData {
+  const { rows, totalScanned, window, fetchedAt } = input;
+  const periodDays = window === 'month' ? 30 : 7;
+
+  const startToday = startOfDay(fetchedAt);
+  const startCurrent = addDays(startToday, -(periodDays - 1));
+
+  // KPI 1: harmful posts detected today (unfiltered — KPI cards represent overall stats)
   const tweetsDetectedToday = rows.filter((r) => {
     const t = parseTimestamp(r.analyzed_at);
     return t >= startToday && isHarmful(r);
   }).length;
 
-  // KPI 3: % of current period's posts that are harmful
+  // Split rows into current and previous periods
   const thisPeriod = rows.filter((r) => parseTimestamp(r.analyzed_at) >= startCurrent);
   const thisPeriodHarmful = thisPeriod.filter(isHarmful).length;
   const harmfulPercentWeek = thisPeriod.length
     ? Math.round((thisPeriodHarmful / thisPeriod.length) * 100)
     : 0;
 
-  // Aggregate content-type counts for current and previous periods (used by radar chart)
+  // Aggregate content-type counts for current and previous periods (used by radar + bar)
   const typeCountsCurrent: Record<ContentType, number> = freshTypeMap();
   const typeCountsPrev: Record<ContentType, number> = freshTypeMap();
-
   for (const r of rows) {
     const t = parseTimestamp(r.analyzed_at);
     const bucket = t >= startCurrent ? typeCountsCurrent : typeCountsPrev;
@@ -104,7 +132,7 @@ export async function fetchDashboardData(
     for (const name of types) bucket[name] += 1;
   }
 
-  // KPI 4: content type with the highest count this period
+  // KPI 4: content type with the highest count this period (unfiltered)
   let trendingType: ContentType | null = null;
   let trendingMax = 0;
   for (const ct of CONTENT_TYPES) {
@@ -114,13 +142,18 @@ export async function fetchDashboardData(
     }
   }
 
-  // Risk distribution for the pie chart (Low / Medium / High)
+  // Apply the type filter only to the slice used by pie + line charts
+  const filteredThisPeriod = typeFilter
+    ? thisPeriod.filter((r) => collectPostTypes(r).has(typeFilter))
+    : thisPeriod;
+
+  // Risk distribution for the pie chart
   const riskDistribution: RiskSlice[] = [
     { name: 'Low', value: 0 },
     { name: 'Medium', value: 0 },
     { name: 'High', value: 0 },
   ];
-  for (const r of thisPeriod) {
+  for (const r of filteredThisPeriod) {
     const id = r.overall_risk_id ?? r.text_risk_id;
     const lvl = id ? RISK_ID_TO_LEVEL[id] : null;
     if (lvl === 'low') riskDistribution[0].value += 1;
@@ -140,20 +173,20 @@ export async function fetchDashboardData(
     });
   }
   const indexByDate = new Map(weeklyIncidents.map((w, idx) => [w.date, idx]));
-  for (const r of thisPeriod) {
+  for (const r of filteredThisPeriod) {
     if (!isHarmful(r)) continue;
     const k = dayKey(startOfDay(parseTimestamp(r.analyzed_at)));
     const idx = indexByDate.get(k);
     if (idx !== undefined) weeklyIncidents[idx].incidents += 1;
   }
 
-  // Per-type counts for the bar chart
+  // Per-type counts for the bar chart (unfiltered — bar chart dims unselected types instead)
   const typeBreakdown: TypeCount[] = CONTENT_TYPES.map((name) => ({
     name,
     count: typeCountsCurrent[name],
   }));
 
-  // Radar chart: compare current period vs previous period per content type
+  // Radar chart: compare current period vs previous period per content type (unfiltered)
   const riskRadar: RadarPoint[] = CONTENT_TYPES.map((name) => ({
     type: name,
     current: typeCountsCurrent[name],
@@ -163,7 +196,7 @@ export async function fetchDashboardData(
   return {
     kpis: {
       tweetsDetectedToday,
-      totalScanned: totalScanned ?? 0,
+      totalScanned,
       harmfulPercentWeek,
       trendingType,
     },
@@ -173,6 +206,14 @@ export async function fetchDashboardData(
     riskRadar,
     lastUpdated: new Date(),
   };
+}
+
+// ── Convenience: fetch + aggregate in one call ────────────────────────────────
+// Kept for any caller that doesn't need the raw rows.
+export async function fetchDashboardData(
+  window: TimeWindow = 'week'
+): Promise<DashboardData> {
+  return aggregateDashboardData(await fetchDashboardRaw(window), null);
 }
 
 // ── Helper Functions ──────────────────────────────────────────────────────────

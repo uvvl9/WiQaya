@@ -4,7 +4,7 @@ import { useDashboardData } from '../lib/useDashboardData';
 import { useLocale } from '../lib/LocaleContext';
 import { TranslationKey } from '../lib/translations';
 import { generateReport } from '../lib/report';
-import { TimeWindow } from '../types';
+import { ContentType, CONTENT_TYPES, TimeWindow } from '../types';
 import KPICard from './dashboard/KPICard';
 import RiskPieChart from './dashboard/RiskPieChart';
 import WeeklyLineChart from './dashboard/WeeklyLineChart';
@@ -46,7 +46,8 @@ const statusMeta: Record<
 
 const Dashboard: React.FC = () => {
   const [window, setWindow] = useState<TimeWindow>('week');
-  const { data, loading, error, pulse, status, refresh } = useDashboardData(window);
+  const [selectedType, setSelectedType] = useState<ContentType | null>(null);
+  const { data, loading, error, pulse, status, refresh } = useDashboardData(window, selectedType);
   const { t, locale } = useLocale();
   const meta = statusMeta[status] ?? statusMeta.connecting;
   const isMonth = window === 'month';
@@ -108,7 +109,7 @@ const Dashboard: React.FC = () => {
     : '—';
 
   return (
-    <div className="max-w-7xl mx-auto px-6 py-10">
+    <div className="max-w-7xl mx-auto px-6 py-10 flex flex-col min-h-[calc(100vh-72px)]">
       <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3 mb-8">
         <div>
           <div className="flex items-center gap-2 mb-2" title={t(meta.descKey)}>
@@ -139,6 +140,32 @@ const Dashboard: React.FC = () => {
           <p className="text-sm text-gray-400 mt-1">{t('dashboard.subtitle')}</p>
         </div>
         <div className="flex items-center gap-3 flex-wrap justify-end">
+          <label
+            className="relative inline-flex items-center gap-2 px-3 py-1.5 rounded-xl glass-card ring-1 ring-white/5 text-xs font-semibold"
+            title={t('dashboard.filter.type.title')}
+          >
+            <span className="text-gray-400">{t('dashboard.filter.type.label')}</span>
+            <select
+              value={selectedType ?? ''}
+              onChange={(e) =>
+                setSelectedType(e.target.value === '' ? null : (e.target.value as ContentType))
+              }
+              className="bg-transparent text-white focus:outline-none cursor-pointer pe-1"
+            >
+              <option value="" className="bg-[color:var(--color-bg-light)] text-white">
+                {t('dashboard.filter.type.all')}
+              </option>
+              {CONTENT_TYPES.map((ct) => (
+                <option
+                  key={ct}
+                  value={ct}
+                  className="bg-[color:var(--color-bg-light)] text-white"
+                >
+                  {t(`type.${ct}` as TranslationKey)}
+                </option>
+              ))}
+            </select>
+          </label>
           <div
             role="group"
             aria-label={t('dashboard.window.label')}
@@ -245,14 +272,14 @@ const Dashboard: React.FC = () => {
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
         <div className="lg:col-span-2">
-          <TypeBarChart data={data.typeBreakdown} window={window} />
+          <TypeBarChart data={data.typeBreakdown} window={window} selectedType={selectedType} />
         </div>
         <div className="lg:col-span-1">
           <RiskRadarChart data={data.riskRadar} window={window} />
         </div>
       </div>
 
-      <div className="mt-8 flex items-center justify-center gap-2 text-[10px] uppercase tracking-[0.2em] text-gray-600">
+      <div className="mt-auto pt-8 flex items-center justify-center gap-2 text-[10px] uppercase tracking-[0.2em] text-gray-600">
         <ScanIcon className="w-3 h-3" />
         {status === 'live' ? t('dashboard.footer.realtime') : t('dashboard.footer.polling')}
       </div>

@@ -1,6 +1,12 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { fetchDashboardData, subscribeToPostChanges, RealtimeStatus } from './queries';
-import { DashboardData, TimeWindow } from '../types';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  fetchDashboardRaw,
+  aggregateDashboardData,
+  subscribeToPostChanges,
+  RealtimeStatus,
+  DashboardRawInput,
+} from './queries';
+import { ContentType, DashboardData, TimeWindow } from '../types';
 
 // Fallback polling interval when the realtime WebSocket is not live
 const POLL_INTERVAL_MS = 30_000;
@@ -9,8 +15,12 @@ const POLL_INTERVAL_MS = 30_000;
 // Manages dashboard data: initial load, 30s polling fallback, realtime subscription,
 // and a tab-visibility refresh so the data stays fresh when the user switches back.
 // `window` switches the aggregation between a 7-day or 30-day period and triggers a refetch.
-export function useDashboardData(window: TimeWindow = 'week') {
-  const [data, setData] = useState<DashboardData | null>(null);
+// `typeFilter` re-aggregates locally (no refetch) to drill into a single content type.
+export function useDashboardData(
+  window: TimeWindow = 'week',
+  typeFilter: ContentType | null = null
+) {
+  const [raw, setRaw] = useState<DashboardRawInput | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [pulse, setPulse] = useState(0); // incremented on each refresh to animate the status dot
@@ -20,14 +30,17 @@ export function useDashboardData(window: TimeWindow = 'week') {
   // Capture the latest window in a ref so realtime/poll callbacks always read the current value
   const windowRef = useRef<TimeWindow>(window);
   windowRef.current = window;
+  // Capture status in a ref so the poll callback always sees the current value
+  const statusRef = useRef<RealtimeStatus>(status);
+  statusRef.current = status;
 
   const load = useCallback(async (silent = false) => {
     if (inFlight.current) return;
     inFlight.current = true;
     try {
       if (!silent) setError(null);
-      const d = await fetchDashboardData(windowRef.current);
-      setData(d);
+      const r = await fetchDashboardRaw(windowRef.current);
+      setRaw(r);
       if (silent) setError(null);
     } catch (e: unknown) {
       setError(e instanceof Error ? e.message : 'Failed to load dashboard');
@@ -51,7 +64,15 @@ export function useDashboardData(window: TimeWindow = 'week') {
     load();
     const unsubscribe = subscribeToPostChanges(scheduleRefresh, setStatus);
 
+    // Fallback poll: only runs when realtime is NOT live. When status === 'live'
+    // the WebSocket already pushes every insert/update, so polling would just
+    // double the Supabase load. We still tick the pulse dot so the live indicator
+    // visibly breathes.
     const pollId = globalThis.setInterval(() => {
+      if (statusRef.current === 'live') {
+        setPulse((p) => p + 1);
+        return;
+      }
       setPulse((p) => p + 1);
       load(true);
     }, POLL_INTERVAL_MS);
@@ -88,6 +109,12 @@ export function useDashboardData(window: TimeWindow = 'week') {
     setPulse((p) => p + 1);
     return load(true);
   }, [load]);
+
+  // Re-aggregate locally whenever raw rows OR the type filter change — no refetch
+  const data: DashboardData | null = useMemo(
+    () => (raw ? aggregateDashboardData(raw, typeFilter) : null),
+    [raw, typeFilter]
+  );
 
   return { data, loading, error, refresh, pulse, status };
 }
