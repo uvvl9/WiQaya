@@ -3,6 +3,7 @@ export type RiskLevel = 'safe' | 'low' | 'medium' | 'high';
 export type ContentType = 'Violence' | 'Harassment' | 'Hate' | 'Sexual' | 'Selfharm';
 export type Page = 'Landing' | 'Dashboard' | 'Guideline' | 'About';
 export type TimeWindow = 'week' | 'month';
+export type DashboardSubPage = 'overview' | 'threat-feed' | 'analytics' | 'categories' | 'system-status';
 
 // Maps Supabase integer IDs → risk level strings (matches the risk_level DB table)
 export const RISK_ID_TO_LEVEL: Record<number, RiskLevel> = {
@@ -40,6 +41,7 @@ export const TYPE_NAME_TO_ID: Record<ContentType, number> = {
 // ── Database Row Types ───────────────────────────────────────────────────────
 export interface PostRow {
   post_id: number;
+  external_post_id?: string | null;
   overall_risk_id: number | null;
   text_risk_id: number | null;
   analyzed_at: string;
@@ -85,4 +87,33 @@ export interface DashboardData {
   typeBreakdown: TypeCount[];
   riskRadar: RadarPoint[];
   lastUpdated: Date;
+}
+
+// ── Sub-page Data Types ───────────────────────────────────────────────────────
+export interface ThreatFeedRow {
+  post_id: number;
+  external_post_id: string | null;
+  analyzed_at: string;
+  risk_level: RiskLevel | null;
+  categories: ContentType[];
+}
+
+export interface HourlyBucket {
+  hour: number;
+  label: string;
+  count: number;
+}
+
+export interface DailyBucket {
+  date: string;
+  label: string;
+  count: number;
+}
+
+export interface SeverityDayBucket {
+  date: string;
+  label: string;
+  low: number;
+  medium: number;
+  high: number;
 }

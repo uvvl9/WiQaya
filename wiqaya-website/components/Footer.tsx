@@ -1,7 +1,7 @@
 import React from 'react';
 import { motion } from 'motion/react';
 import { Page } from '../types';
-import { ScanIcon } from '../constants';
+import { ScanIcon, GithubIcon } from '../constants';
 import { useLocale } from '../lib/LocaleContext';
 import { useTheme } from '../lib/ThemeContext';
 import { TranslationKey } from '../lib/translations';
@@ -75,6 +75,15 @@ const Footer: React.FC<Props> = ({ onNavigate }) => {
           </div>
           <div className="flex items-center gap-4">
             <span>{t('footer.graduation')}</span>
+            <a
+              href="https://github.com/uvvl9/WiQaya"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex items-center gap-1.5 text-gray-500 hover:text-white transition-colors"
+            >
+              <GithubIcon className="w-3.5 h-3.5" />
+              <span>GitHub</span>
+            </a>
           </div>
         </div>
       </div>

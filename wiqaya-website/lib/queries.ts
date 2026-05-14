@@ -11,27 +11,29 @@ import {
   TypeCount,
   RadarPoint,
   TimeWindow,
+  ThreatFeedRow,
+  HourlyBucket,
+  DailyBucket,
+  SeverityDayBucket,
 } from '../types';
 
 // ── Date Utilities ────────────────────────────────────────────────────────────
 
-const startOfDay = (d: Date) => {
+export const startOfDay = (d: Date) => {
   const x = new Date(d);
   x.setHours(0, 0, 0, 0);
   return x;
 };
 
-const addDays = (d: Date, n: number) => {
+export const addDays = (d: Date, n: number) => {
   const x = new Date(d);
   x.setDate(x.getDate() + n);
   return x;
 };
 
-const dayKey = (d: Date) => d.toISOString().slice(0, 10);
+export const dayKey = (d: Date) => d.toISOString().slice(0, 10);
 
-// Week mode shows weekday + day ("Mon 5"); month mode shows month + day ("May 5")
-// since 30 weekday labels would overflow the X axis.
-const shortLabel = (d: Date, window: TimeWindow = 'week') =>
+export const shortLabel = (d: Date, window: TimeWindow = 'week') =>
   window === 'month'
     ? d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
     : d.toLocaleDateString('en-US', { weekday: 'short', day: 'numeric' });
@@ -40,7 +42,7 @@ const shortLabel = (d: Date, window: TimeWindow = 'week') =>
 // PostgREST returns the value without a trailing `Z`, so new Date() parses it
 // as local time — shifting early-morning posts into the previous day's bucket.
 // Force UTC interpretation by appending `Z` when no offset is present.
-const parseTimestamp = (s: string): Date => {
+export const parseTimestamp = (s: string): Date => {
   if (/z$|[+-]\d{2}:?\d{2}$/i.test(s)) return new Date(s);
   return new Date(s + 'Z');
 };
@@ -71,7 +73,7 @@ export async function fetchDashboardRaw(
   const { data: recent, error: recentErr } = await supabase
     .from('post')
     .select(
-      'post_id, overall_risk_id, text_risk_id, analyzed_at, post_content_type(type_id), image(image_content_type(type_id))'
+      'post_id, external_post_id, overall_risk_id, text_risk_id, analyzed_at, post_content_type(type_id), image(image_content_type(type_id))'
     )
     .gte('analyzed_at', startWindow.toISOString())
     .order('analyzed_at', { ascending: false });
@@ -218,9 +220,7 @@ export async function fetchDashboardData(
 
 // ── Helper Functions ──────────────────────────────────────────────────────────
 
-// A post is harmful if its risk level is low/medium/high, or if it has content types
-// (content types are only assigned to non-safe posts, so their presence implies harmful)
-function isHarmful(r: PostRow): boolean {
+export function isHarmful(r: PostRow): boolean {
   const id = r.overall_risk_id ?? r.text_risk_id;
   if (id) {
     const lvl = RISK_ID_TO_LEVEL[id];
@@ -229,8 +229,7 @@ function isHarmful(r: PostRow): boolean {
   return collectPostTypes(r).size > 0;
 }
 
-// Collects all content types from both text analysis and image analysis on a single post
-function collectPostTypes(r: PostRow): Set<ContentType> {
+export function collectPostTypes(r: PostRow): Set<ContentType> {
   const types = new Set<ContentType>();
   for (const ct of r.post_content_type ?? []) {
     const name = TYPE_ID_TO_NAME[ct.type_id];
@@ -245,7 +244,6 @@ function collectPostTypes(r: PostRow): Set<ContentType> {
   return types;
 }
 
-// Returns a zeroed counter for each of the 5 content types
 function freshTypeMap(): Record<ContentType, number> {
   return {
     Violence: 0,
@@ -254,6 +252,117 @@ function freshTypeMap(): Record<ContentType, number> {
     Sexual: 0,
     Selfharm: 0,
   };
+}
+
+// ── Sub-page Aggregations ─────────────────────────────────────────────────────
+
+export function getThreatFeedRows(rows: PostRow[], limit = 100): ThreatFeedRow[] {
+  return rows
+    .filter(isHarmful)
+    .slice(0, limit)
+    .map((r) => {
+      const id = r.overall_risk_id ?? r.text_risk_id;
+      return {
+        post_id: r.post_id,
+        external_post_id: r.external_post_id ?? null,
+        analyzed_at: r.analyzed_at,
+        risk_level: id ? (RISK_ID_TO_LEVEL[id] ?? null) : null,
+        categories: Array.from(collectPostTypes(r)),
+      };
+    });
+}
+
+export function aggregateHourly(rows: PostRow[]): HourlyBucket[] {
+  const HOUR_LABELS = [
+    '12AM','1AM','2AM','3AM','4AM','5AM','6AM','7AM','8AM','9AM','10AM','11AM',
+    '12PM','1PM','2PM','3PM','4PM','5PM','6PM','7PM','8PM','9PM','10PM','11PM',
+  ];
+  const buckets: HourlyBucket[] = Array.from({ length: 24 }, (_, h) => ({
+    hour: h,
+    label: HOUR_LABELS[h],
+    count: 0,
+  }));
+  for (const r of rows) {
+    if (!isHarmful(r)) continue;
+    const h = parseTimestamp(r.analyzed_at).getUTCHours();
+    buckets[h].count++;
+  }
+  return buckets;
+}
+
+export function aggregateDailyTrend(rows: PostRow[], days = 30): DailyBucket[] {
+  const today = startOfDay(new Date());
+  const buckets: DailyBucket[] = Array.from({ length: days }, (_, i) => {
+    const d = addDays(today, -(days - 1 - i));
+    return { date: dayKey(d), label: shortLabel(d, 'month'), count: 0 };
+  });
+  const byDate = new Map(buckets.map((b, i) => [b.date, i]));
+  for (const r of rows) {
+    if (!isHarmful(r)) continue;
+    const k = dayKey(startOfDay(parseTimestamp(r.analyzed_at)));
+    const idx = byDate.get(k);
+    if (idx !== undefined) buckets[idx].count++;
+  }
+  return buckets;
+}
+
+export function aggregateSeverityTrend(rows: PostRow[], days = 14): SeverityDayBucket[] {
+  const today = startOfDay(new Date());
+  const buckets: SeverityDayBucket[] = Array.from({ length: days }, (_, i) => {
+    const d = addDays(today, -(days - 1 - i));
+    return { date: dayKey(d), label: shortLabel(d, 'week'), low: 0, medium: 0, high: 0 };
+  });
+  const byDate = new Map(buckets.map((b, i) => [b.date, i]));
+  for (const r of rows) {
+    const k = dayKey(startOfDay(parseTimestamp(r.analyzed_at)));
+    const idx = byDate.get(k);
+    if (idx === undefined) continue;
+    const id = r.overall_risk_id ?? r.text_risk_id;
+    const lvl = id ? RISK_ID_TO_LEVEL[id] : null;
+    if (lvl === 'low') buckets[idx].low++;
+    else if (lvl === 'medium') buckets[idx].medium++;
+    else if (lvl === 'high') buckets[idx].high++;
+  }
+  return buckets;
+}
+
+const DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+
+export function computeAnalyticsKPIs(rows: PostRow[]) {
+  const now = new Date();
+  const startThisWeek = addDays(startOfDay(now), -7);
+  const startLastWeek = addDays(startOfDay(now), -14);
+
+  const thisWeek = rows.filter(r => parseTimestamp(r.analyzed_at) >= startThisWeek && isHarmful(r)).length;
+  const lastWeek = rows.filter(r => {
+    const t = parseTimestamp(r.analyzed_at);
+    return t >= startLastWeek && t < startThisWeek && isHarmful(r);
+  }).length;
+  const weeklyGrowthPct = lastWeek === 0
+    ? (thisWeek > 0 ? 100 : 0)
+    : Math.round(((thisWeek - lastWeek) / lastWeek) * 100);
+
+  const dayCounts = Array(7).fill(0);
+  for (const r of rows) {
+    if (!isHarmful(r)) continue;
+    dayCounts[parseTimestamp(r.analyzed_at).getUTCDay()]++;
+  }
+  const maxDayIdx = dayCounts.indexOf(Math.max(...dayCounts));
+  const peakDayOfWeek = DAY_NAMES[maxDayIdx];
+
+  const startPeriod = addDays(startOfDay(now), -29);
+  const periodHarmful = rows.filter(r => parseTimestamp(r.analyzed_at) >= startPeriod && isHarmful(r));
+  const avgDetectionsPerDay = parseFloat((periodHarmful.length / 30).toFixed(1));
+
+  const highCount = periodHarmful.filter(r => {
+    const id = r.overall_risk_id ?? r.text_risk_id;
+    return id && RISK_ID_TO_LEVEL[id] === 'high';
+  }).length;
+  const highSeverityRatioPct = periodHarmful.length
+    ? Math.round((highCount / periodHarmful.length) * 100)
+    : 0;
+
+  return { weeklyGrowthPct, peakDayOfWeek, avgDetectionsPerDay, highSeverityRatioPct };
 }
 
 // ── Realtime Subscription ─────────────────────────────────────────────────────

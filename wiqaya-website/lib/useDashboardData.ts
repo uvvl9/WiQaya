@@ -8,6 +8,18 @@ import {
 } from './queries';
 import { ContentType, DashboardData, TimeWindow } from '../types';
 
+export type { RealtimeStatus, DashboardRawInput };
+
+export interface DashboardHookResult {
+  data: DashboardData | null;
+  raw: DashboardRawInput | null;
+  loading: boolean;
+  error: string | null;
+  refresh: () => Promise<void>;
+  pulse: number;
+  status: RealtimeStatus;
+}
+
 // Fallback polling interval when the realtime WebSocket is not live
 const POLL_INTERVAL_MS = 30_000;
 
@@ -116,5 +128,5 @@ export function useDashboardData(
     [raw, typeFilter]
   );
 
-  return { data, loading, error, refresh, pulse, status };
+  return { data, raw, loading, error, refresh, pulse, status };
 }

@@ -11,6 +11,7 @@ import {
   DashboardIcon,
   DatabaseIcon,
   FlagIcon,
+  GithubIcon,
   ImageIcon,
   ScanIcon,
   ShieldIcon,
@@ -89,7 +90,10 @@ const LiveFeed: React.FC = () => {
             ? [row.post_content_type.type_id]
             : [];
           const typeName = typeIds.length > 0 ? (TYPE_ID_TO_NAME[typeIds[0]] ?? 'Unknown') : 'Unknown';
-          const analyzedAt = row.analyzed_at ? new Date(row.analyzed_at).getTime() : now;
+          const ts: string = row.analyzed_at ?? '';
+          const analyzedAt = ts
+            ? new Date(/z$|[+-]\d{2}:?\d{2}$/i.test(ts) ? ts : ts + 'Z').getTime()
+            : now;
           const seconds = Math.floor((now - analyzedAt) / 1000);
           return {
             uid: i,
@@ -271,10 +275,10 @@ const LandingPage: React.FC<Props> = ({ onNavigate }) => {
     { titleKey: 'landing.features.f8.title', descKey: 'landing.features.f8.desc', Icon: UsersIcon,     color: '#10B981' },
   ];
 
-  const team: { nameKey: TranslationKey; roleKey: TranslationKey; bioKey: TranslationKey; initials: string; gradient: string }[] = [
-    { nameKey: 'landing.team.m1.name', roleKey: 'landing.team.m1.role', bioKey: 'landing.team.m1.bio', initials: 'AA', gradient: 'from-[#00A99D] to-[#003366]' },
-    { nameKey: 'landing.team.m2.name', roleKey: 'landing.team.m2.role', bioKey: 'landing.team.m2.bio', initials: 'YA', gradient: 'from-[#3B82F6] to-[#7C3AED]' },
-    { nameKey: 'landing.team.m3.name', roleKey: 'landing.team.m3.role', bioKey: 'landing.team.m3.bio', initials: 'AM', gradient: 'from-[#F59E0B] to-[#DC2626]' },
+  const team: { nameKey: TranslationKey; roleKey: TranslationKey; bioKey: TranslationKey; initials: string; gradient: string; github: string }[] = [
+    { nameKey: 'landing.team.m1.name', roleKey: 'landing.team.m1.role', bioKey: 'landing.team.m1.bio', initials: 'AA', gradient: 'from-[#00A99D] to-[#003366]', github: 'https://github.com/uvvl9' },
+    { nameKey: 'landing.team.m2.name', roleKey: 'landing.team.m2.role', bioKey: 'landing.team.m2.bio', initials: 'YA', gradient: 'from-[#3B82F6] to-[#7C3AED]', github: 'https://github.com/yznh102' },
+    { nameKey: 'landing.team.m3.name', roleKey: 'landing.team.m3.role', bioKey: 'landing.team.m3.bio', initials: 'AM', gradient: 'from-[#F59E0B] to-[#DC2626]', github: 'https://github.com/AbdulhameedMakhdum' },
   ];
 
   return (
@@ -499,21 +503,28 @@ const LandingPage: React.FC<Props> = ({ onNavigate }) => {
         </div>
         <div className="grid sm:grid-cols-3 gap-6">
           {team.map((m, i) => (
-            <motion.div
+            <motion.a
               key={m.nameKey}
+              href={m.github}
+              target="_blank"
+              rel="noopener noreferrer"
               initial={{ opacity: 0, y: 16 }}
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true }}
               transition={{ delay: i * 0.1, duration: 0.4 }}
-              className="glass-card rounded-3xl p-6 text-center group hover:-translate-y-1 transition-all"
+              className="glass-card rounded-3xl p-6 text-center group hover:-translate-y-1 transition-all block cursor-pointer"
             >
               <div className={`w-16 h-16 rounded-2xl bg-gradient-to-br ${m.gradient} flex items-center justify-center text-white text-xl font-black mx-auto mb-4 shadow-lg`}>
                 {m.initials}
               </div>
               <h3 className="text-base font-bold text-white">{t(m.nameKey)}</h3>
               <p className="text-xs text-[color:var(--color-brand-secondary)] font-semibold mt-0.5 mb-3">{t(m.roleKey)}</p>
-              <p className="text-xs text-gray-400 leading-relaxed">{t(m.bioKey)}</p>
-            </motion.div>
+              <p className="text-xs text-gray-400 leading-relaxed mb-4">{t(m.bioKey)}</p>
+              <div className="flex items-center justify-center gap-1.5 text-gray-600 group-hover:text-gray-300 transition-colors">
+                <GithubIcon className="w-3.5 h-3.5" />
+                <span className="text-xs">GitHub</span>
+              </div>
+            </motion.a>
           ))}
         </div>
       </section>
