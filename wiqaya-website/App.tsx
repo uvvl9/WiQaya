@@ -5,25 +5,26 @@ import TopNav from './components/TopNav';
 import LandingPage from './components/LandingPage';
 import Dashboard from './components/Dashboard';
 import Guideline from './components/Guideline';
+import About from './components/About';
+import Footer from './components/Footer';
 import SettingsToggle from './components/SettingsToggle';
+import BrandButton from './components/BrandButton';
 import { ThemeProvider } from './lib/ThemeContext';
 import { LocaleProvider } from './lib/LocaleContext';
 
-// ── AppShell ──────────────────────────────────────────────────────────────────
-// Handles client-side routing between Landing, Dashboard, and Guideline pages.
-// Uses the URL hash so a browser refresh keeps the user on the same page and
-// the browser back/forward buttons behave naturally.
 const HASH_TO_PAGE: Record<string, Page> = {
   '': 'Landing',
   '#/': 'Landing',
   '#/landing': 'Landing',
   '#/dashboard': 'Dashboard',
   '#/guideline': 'Guideline',
+  '#/about': 'About',
 };
 const PAGE_TO_HASH: Record<Page, string> = {
   Landing: '#/',
   Dashboard: '#/dashboard',
   Guideline: '#/guideline',
+  About: '#/about',
 };
 
 function pageFromHash(hash: string): Page {
@@ -35,12 +36,10 @@ const AppShell: React.FC = () => {
     typeof window === 'undefined' ? 'Landing' : pageFromHash(window.location.hash)
   );
 
-  // Scroll to top on every page transition
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }, [page]);
 
-  // Keep the URL hash in sync with the current page so refresh preserves it
   useEffect(() => {
     const target = PAGE_TO_HASH[page];
     if (window.location.hash !== target) {
@@ -48,7 +47,6 @@ const AppShell: React.FC = () => {
     }
   }, [page]);
 
-  // React to browser back/forward (or manual hash edits)
   useEffect(() => {
     const onHashChange = () => setPage(pageFromHash(window.location.hash));
     window.addEventListener('hashchange', onHashChange);
@@ -60,10 +58,9 @@ const AppShell: React.FC = () => {
   return (
     <div className="min-h-screen bg-[color:var(--color-bg-dark)] text-gray-200">
       <SettingsToggle />
-      {/* TopNav is hidden on the landing page */}
-      {page !== 'Landing' && <TopNav current={page} onNavigate={navigate} />}
+      <BrandButton onNavigate={navigate} />
+      <TopNav current={page} onNavigate={navigate} />
 
-      {/* Animate page transitions with Framer Motion */}
       <AnimatePresence mode="wait">
         <motion.main
           key={page}
@@ -72,16 +69,17 @@ const AppShell: React.FC = () => {
           exit={{ opacity: 0, y: -4 }}
           transition={{ duration: 0.25 }}
         >
-          {page === 'Landing' && <LandingPage onNavigate={navigate} />}
+          {page === 'Landing'   && <LandingPage onNavigate={navigate} />}
           {page === 'Dashboard' && <Dashboard />}
           {page === 'Guideline' && <Guideline />}
+          {page === 'About'     && <About onNavigate={navigate} />}
         </motion.main>
       </AnimatePresence>
+      <Footer onNavigate={navigate} />
     </div>
   );
 };
 
-// ThemeProvider and LocaleProvider wrap the entire app for global state access
 const App: React.FC = () => (
   <ThemeProvider>
     <LocaleProvider>

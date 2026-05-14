@@ -1,7 +1,7 @@
 // ── Core Domain Types ────────────────────────────────────────────────────────
 export type RiskLevel = 'safe' | 'low' | 'medium' | 'high';
 export type ContentType = 'Violence' | 'Harassment' | 'Hate' | 'Sexual' | 'Selfharm';
-export type Page = 'Landing' | 'Dashboard' | 'Guideline';
+export type Page = 'Landing' | 'Dashboard' | 'Guideline' | 'About';
 export type TimeWindow = 'week' | 'month';
 
 // Maps Supabase integer IDs → risk level strings (matches the risk_level DB table)
