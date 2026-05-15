@@ -3,13 +3,26 @@ WiQaya - Text Analysis API
 ===========================
 FastAPI server that exposes the two-model pipeline as HTTP endpoints.
 
-Pipeline:
-    text → [Level Model] → if not safe → [Type Model] → types
+SYSTEM ARCHITECTURE:
+    n8n (automation) → POST /analyze (Arabic tweet) → this API → Supabase (results)
 
-Both models are loaded once at startup and stay in GPU memory for fast inference.
-n8n sends tweets here and gets back level + types to store in Supabase.
+TWO-MODEL PIPELINE — WHY TWO MODELS INSTEAD OF ONE?
+    A single model doing both severity and type classification would struggle because:
+      - Level classification is about intensity (how harmful?)
+      - Type classification is about category (what kind of harm?)
+    These are different tasks with different training data. Separating them gives
+    better accuracy on each and lets us skip the type model entirely for safe content.
 
-Endpoints:
+    text → [Level Model: safe/low/medium/high]
+              ↓ (if not safe)
+           [Type Model: Violence/Harassment/Hate/Sexual/Selfharm]
+
+MODELS:
+    Both are fine-tuned versions of MARBERT (UBC-NLP/MARBERT),
+    a BERT model pre-trained on 1 billion Arabic tweets. This makes it
+    naturally suited for informal Arabic and Saudi dialect content.
+
+ENDPOINTS:
     GET  /health   - check if API is running and models are loaded
     POST /analyze  - analyze a single text
     POST /batch    - analyze up to 100 texts at once
@@ -33,26 +46,33 @@ import uvicorn
 
 # ==============================================
 # CONFIGURATION
+# All tunable settings in one place — no magic numbers scattered in the code
 # ==============================================
 
 CONFIG = {
-    # Paths to the two trained models
+    # Paths to the two fine-tuned MARBERT models saved after training
     "level_model_path": "models/level-model/final",
     "type_model_path":  "models/type-model/final",
 
-    # Level model outputs one of these 4 labels
+    # Level model: 4-class classifier — ordered by severity
     "level_labels": ["safe", "low", "medium", "high"],
 
-    # Type model outputs one or more of these 5 labels
+    # Type model: 5-class classifier — identifies what kind of harm
     "type_labels": ["Violence", "Harassment", "Hate", "Sexual", "Selfharm"],
 
+    # Max tokens per input — 128 is enough for tweets and short posts
     "max_length": 128,
 
-    # Safe fallback: even if model predicts harmful, force safe if confidence is too low
-    "min_harmful_confidence": 0.65,   # max single harmful class must exceed this
-    "harmful_threshold": 0.70,        # sum of (low+medium+high) must exceed this
+    # SAFE FALLBACK THRESHOLDS
+    # These prevent misclassifying uncertain predictions as harmful.
+    # The model must clear BOTH thresholds to label something as harmful:
+    "min_harmful_confidence": 0.65,   # the top harmful class must score above 65%
+    "harmful_threshold": 0.70,        # combined (low+medium+high) must exceed 70%
+    # If either threshold fails → predict "safe" instead (conservative approach)
 
-    # Multi-type threshold: include a type in results if its probability exceeds 20%
+    # TYPE THRESHOLD
+    # A post can belong to multiple harm types (e.g. Violence + Hate).
+    # We include a type in the result if its probability exceeds 20%.
     "type_threshold": 0.20,
 
     "host": "0.0.0.0",
@@ -61,6 +81,8 @@ CONFIG = {
 
 # ==============================================
 # GLOBALS — models loaded once at startup
+# Loading takes ~10–30 seconds. We do it once at server start so that
+# every subsequent API request gets near-instant inference.
 # ==============================================
 
 level_tokenizer = None
@@ -73,11 +95,19 @@ type_model = None
 # ==============================================
 
 def get_project_root():
+    """Return the Text/ directory — where models/ and data/ live."""
     return os.path.dirname(os.path.abspath(__file__))
 
 
 def load_models():
-    """Load both models into memory (GPU if available) at server startup."""
+    """
+    Load both fine-tuned MARBERT models into memory (GPU if available).
+    Called once at server startup via FastAPI's @app.on_event("startup").
+
+    GPU vs CPU:
+        - GPU: inference takes ~10–50ms per request
+        - CPU: inference takes ~500ms–2s per request
+    """
     global level_tokenizer, level_model, type_tokenizer, type_model
 
     project_root = get_project_root()
@@ -92,13 +122,14 @@ def load_models():
     print(f"Loading level model from: {level_path}")
     level_tokenizer = AutoTokenizer.from_pretrained(level_path)
     level_model = AutoModelForSequenceClassification.from_pretrained(level_path)
-    level_model.eval()   # disable dropout for inference
+    level_model.eval()   # eval() disables dropout — needed for deterministic inference
 
     print(f"Loading type model from: {type_path}")
     type_tokenizer = AutoTokenizer.from_pretrained(type_path)
     type_model = AutoModelForSequenceClassification.from_pretrained(type_path)
     type_model.eval()
 
+    # Move models to GPU if available — significantly faster inference
     if torch.cuda.is_available():
         level_model.cuda()
         type_model.cuda()
@@ -108,49 +139,63 @@ def load_models():
 
 # ==============================================
 # PREDICTION
+# Core inference logic for both models
 # ==============================================
 
 def predict_level(text: str):
     """
-    Run text through the level model.
-    Returns the predicted severity label and all class probabilities.
-    Safe fallback kicks in if the model is not confident enough.
+    Run Arabic text through the level model to determine severity.
+    Returns: predicted label ('safe'/'low'/'medium'/'high') + all class probabilities.
+
+    SAFE FALLBACK LOGIC:
+    Even if the model's top prediction is a harmful class, we override it to 'safe'
+    if the model isn't confident enough. This conservative approach means we'd
+    rather under-flag than falsely label innocent content as harmful.
+    Two conditions must both pass for a 'harmful' prediction to stick:
+      1. The top harmful class must score >= min_harmful_confidence (0.65)
+      2. Combined harmful probability must exceed harmful_threshold (0.70)
     """
     inputs = level_tokenizer(
         text, return_tensors="pt", padding=True,
         truncation=True, max_length=CONFIG["max_length"]
     )
+    # Move input tensors to the same device as the model (GPU or CPU)
     if torch.cuda.is_available():
         inputs = {k: v.cuda() for k, v in inputs.items()}
 
-    with torch.no_grad():   # no gradient computation needed during inference
+    with torch.no_grad():   # disable gradient tracking — not needed for inference
         logits = level_model(**inputs).logits
 
-    # Convert raw logits to probabilities using softmax
+    # Softmax converts raw model scores (logits) into probabilities that sum to 1
     probs = torch.softmax(logits, dim=-1)[0].cpu().tolist()
 
     labels = CONFIG["level_labels"]
     label_probs = {label: round(probs[i], 4) for i, label in enumerate(labels)}
 
-    # Safe fallback: double-check confidence before calling something harmful
-    harmful_probs = [probs[1], probs[2], probs[3]]   # low, medium, high
+    # Apply the two-threshold safe fallback
+    harmful_probs = [probs[1], probs[2], probs[3]]   # indices for low, medium, high
     max_harmful = max(harmful_probs)
     combined_harmful = sum(harmful_probs)
-    predicted = labels[probs.index(max(probs))]
+    predicted = labels[probs.index(max(probs))]   # argmax — pick highest probability class
 
     if predicted != "safe":
         if max_harmful < CONFIG["min_harmful_confidence"]:
-            predicted = "safe"   # not confident enough in any single harmful class
+            predicted = "safe"   # top harmful class not confident enough
         elif combined_harmful < CONFIG["harmful_threshold"]:
-            predicted = "safe"   # combined harmful probability is too low
+            predicted = "safe"   # overall harmful signal too weak
 
     return predicted, label_probs
 
 
 def predict_type(text: str):
     """
-    Run text through the type model.
-    Returns all types whose probability exceeds the 20% threshold (multi-label).
+    Run harmful text through the type model to identify the kind of harm.
+    Returns: list of harm types + all class probabilities.
+
+    MULTI-LABEL DESIGN:
+    A single post can contain multiple types of harm (e.g. Violence + Harassment).
+    Instead of picking just one winner, we include every type that exceeds the 20%
+    threshold. If none do, we fall back to the top-scoring type.
     """
     inputs = type_tokenizer(
         text, return_tensors="pt", padding=True,
@@ -166,10 +211,10 @@ def predict_type(text: str):
     labels = CONFIG["type_labels"]
     label_probs = {label: round(probs[i], 4) for i, label in enumerate(labels)}
 
-    # Include all types above threshold — a post can be Violence + Harassment at once
+    # Include all types above the threshold — a post can be multiple types at once
     types = [label for label, prob in label_probs.items() if prob >= CONFIG["type_threshold"]]
 
-    # Always return at least the top type
+    # Guarantee at least one type is returned even if nothing clears the threshold
     if not types:
         types = [labels[probs.index(max(probs))]]
 
@@ -178,27 +223,34 @@ def predict_type(text: str):
 
 def analyze_text(text: str):
     """
-    Full pipeline: level first, then type only if not safe.
-    This avoids running the type model on safe content.
+    Full two-model pipeline: level first, then type only if harmful.
+
+    PIPELINE GATE:
+    We skip the type model entirely for safe content. This saves computation
+    and avoids noise — there's no meaningful "type" for content that isn't harmful.
+
+    SEVERITY UPGRADE:
+    If the level model says 'low' but the type model detects Sexual or Selfharm,
+    we upgrade to 'medium'. These categories are serious enough that 'low' would
+    be misleading even at borderline confidence.
     """
     level, level_probs = predict_level(text)
 
-    # Pipeline gate: skip type model entirely for safe content
+    # Pipeline gate: stop here for safe content — no type classification needed
     if level == "safe":
         return {
             "level": "safe",
             "types": [],
             "level_probs": level_probs,
-            "type_probs": None,
+            "type_probs": None,    # None signals that type model was not run
         }
 
     types, type_probs = predict_type(text)
 
-    # Upgrade level if type model detects high-severity categories at low confidence
-    # Sexual and Selfharm content classified as "low" is bumped to "medium"
+    # Upgrade 'low' severity if type model detects high-stakes categories
     high_severity_types = {"Sexual", "Selfharm"}
     if level == "low" and any(t in high_severity_types for t in types):
-        level = "medium"
+        level = "medium"   # these categories warrant at minimum 'medium' severity
 
     return {
         "level": level,
@@ -209,6 +261,8 @@ def analyze_text(text: str):
 
 # ==============================================
 # FASTAPI APP
+# FastAPI chosen over Flask for automatic request/response validation (Pydantic),
+# auto-generated API docs at /docs, and async support for high concurrency.
 # ==============================================
 
 app = FastAPI(
@@ -220,12 +274,13 @@ app = FastAPI(
 
 @app.on_event("startup")
 def startup_event():
-    """Load both models when the server starts."""
+    """Load both models into GPU memory when the server starts."""
     load_models()
     print("\nWiQaya Text API is ready.\n")
 
 
-# Request/response schemas — FastAPI validates these automatically
+# Pydantic models define and validate the shape of request bodies automatically.
+# FastAPI rejects malformed requests before they even reach our code.
 class AnalyzeRequest(BaseModel):
     text: str
 
@@ -243,8 +298,10 @@ def health():
 @app.post("/analyze")
 def analyze(request: AnalyzeRequest):
     """
-    Analyze a single Arabic text.
+    Analyze a single Arabic text through the full two-model pipeline.
     Returns: level (safe/low/medium/high), types (list), and all probabilities.
+
+    n8n calls this endpoint for each tweet collected from X (Twitter).
     """
     if not request.text.strip():
         raise HTTPException(status_code=400, detail="Text cannot be empty")
@@ -254,8 +311,9 @@ def analyze(request: AnalyzeRequest):
 @app.post("/batch")
 def batch(request: BatchRequest):
     """
-    Analyze multiple texts in one request (up to 100).
-    Used by n8n to process multiple tweets at once.
+    Analyze multiple texts in one request — up to 100 at once.
+    Used by n8n when processing a batch of tweets from a scheduled collection run.
+    Runs each text sequentially through the pipeline (no parallelism needed at this scale).
     """
     if not request.texts:
         raise HTTPException(status_code=400, detail="texts list cannot be empty")
@@ -266,6 +324,7 @@ def batch(request: BatchRequest):
 
 @app.get("/")
 def root():
+    """API index — lists all available endpoints."""
     return {
         "name": "WiQaya Text API",
         "version": "2.0.0",
@@ -279,6 +338,7 @@ def root():
 
 # ==============================================
 # ENTRY POINT
+# reload=False — models are too large to reload on every code change
 # ==============================================
 
 if __name__ == "__main__":

@@ -3,6 +3,17 @@ WiQaya Image API
 =================
 Flask API server for image harmful content detection using OpenRouter (Qwen3 VL).
 
+WHY A CLOUD API INSTEAD OF A LOCAL MODEL?
+    Vision-language models (VLMs) capable of nuanced content moderation require
+    30B+ parameters. Running Qwen3-VL locally would need ~60 GB of GPU VRAM,
+    which is not feasible in a deployment environment. We instead call OpenRouter,
+    which hosts the model in the cloud and gives us the same results via an
+    OpenAI-compatible API — zero local GPU required.
+
+HOW IT FITS INTO THE SYSTEM:
+    n8n (automation) → POST /analyze-image (image URL) → OpenRouter (Qwen3 VL) → result
+    The result (severity + types) is saved to Supabase and shown on the dashboard.
+
 Usage:
     python api_image.py
 
@@ -20,26 +31,50 @@ from flask_cors import CORS
 from openai import OpenAI
 from dotenv import load_dotenv
 
+# Flask is used here (instead of FastAPI) because this API only has a few simple
+# endpoints and doesn't need async support or complex request validation.
 app = Flask(__name__)
-CORS(app)
+CORS(app)   # allow cross-origin requests from n8n running in Docker
 
 # ==============================================
 # CONFIGURATION
+# All model settings and label definitions in one place
 # ==============================================
 
 CONFIG = {
+    # OpenRouter acts as a unified gateway to many AI models.
+    # We use their API endpoint with the standard OpenAI client library.
     "base_url": "https://openrouter.ai/api/v1",
+
+    # Qwen3-VL 30B with "thinking" mode: the model reasons internally before
+    # producing its final answer. This improves accuracy on borderline cases.
     "model": "qwen/qwen3-vl-30b-a3b-thinking",
+
+    # 4 severity levels — ordered from least to most harmful
     "severity_labels": ["safe", "low", "medium", "high"],
+
+    # 5 content type categories — can be combined (e.g., Violence + Hate)
     "type_labels": ["Violence", "Harassment", "Hate", "Sexual", "Selfharm"],
 }
 
+# Maps severity to a recommended action — used by n8n to decide what to do with the post
 ACTION_MAP = {
-    "safe": "allow",
-    "low": "allow",
-    "medium": "review",
-    "high": "block"
+    "safe":   "allow",    # post is fine — no action needed
+    "low":    "allow",    # borderline but still allowed — logged for monitoring
+    "medium": "review",   # flagged for human review before action
+    "high":   "block"     # severe content — blocked immediately
 }
+
+# ==============================================
+# PROMPT ENGINEERING
+# The prompt is the core of the image API — it tells the model exactly how to classify.
+# Key design decisions:
+#   1. Force JSON output — prevents free-text responses we can't parse
+#   2. Define each severity level precisely — reduces ambiguity
+#   3. Explicitly list type categories — model picks from known options only
+#   4. Rule: safe → types must be [] — enforces consistency in output
+#   5. Racial mockery rule — we noticed the model under-flagging memes, so we added it
+# ==============================================
 
 PROMPT = """You are a content moderation AI. Analyze the image and classify it.
 Return ONLY a valid JSON object with this exact format (no markdown, no extra text):
@@ -70,6 +105,7 @@ Rules:
 
 # ==============================================
 # INITIALIZE CLIENT
+# Loads API key from .env and creates the OpenRouter connection
 # ==============================================
 
 print("=" * 70)
@@ -86,16 +122,27 @@ if not api_key:
     print(f"Looking in: {os.path.join(script_dir, '.env')}")
     sys.exit(1)
 
+# The OpenAI client works with OpenRouter by just changing the base_url —
+# same library, different backend. No separate SDK needed.
 client = OpenAI(api_key=api_key, base_url=CONFIG["base_url"])
 print(f"OpenRouter client initialized")
 print(f"Model: {CONFIG['model']}")
 
 # ==============================================
 # IMAGE ANALYSIS FUNCTION
+# Sends the image URL to the cloud model and parses the structured response
 # ==============================================
 
 def analyze_image(image_url):
-    """Send image URL to OpenRouter vision model and return classification."""
+    """
+    Send image URL to OpenRouter vision model and return classification.
+
+    The model receives both the image (by URL) and the prompt in the same message.
+    This is the standard multi-modal message format for vision models.
+    Response parsing handles two common model quirks:
+      - Thinking models wrap their reasoning in <think>...</think> before the answer
+      - Some models wrap JSON in markdown code fences (```json ... ```)
+    """
     try:
         response = client.chat.completions.create(
             model=CONFIG["model"],
@@ -103,7 +150,9 @@ def analyze_image(image_url):
                 {
                     "role": "user",
                     "content": [
+                        # The image is passed as a URL — the model fetches and analyzes it
                         {"type": "image_url", "image_url": {"url": image_url}},
+                        # The classification instructions follow the image
                         {"type": "text", "text": PROMPT},
                     ],
                 }
@@ -112,11 +161,12 @@ def analyze_image(image_url):
 
         raw = response.choices[0].message.content.strip()
 
-        # Strip <think>...</think> tags from thinking models
+        # Qwen3 "thinking" variant outputs its internal reasoning inside <think> tags
+        # before the actual answer. We discard the thinking part and keep only the JSON.
         if "<think>" in raw:
             raw = raw.split("</think>")[-1].strip()
 
-        # Strip markdown code fences
+        # Some model variants wrap JSON in markdown code fences — strip them
         if raw.startswith("```"):
             raw = raw.split("```")[1]
             if raw.startswith("json"):
@@ -129,12 +179,12 @@ def analyze_image(image_url):
         types = result.get("types", [])
         reason = result.get("reason", "")
 
-        # Sanitize
+        # Sanitize model output: reject unknown labels, enforce safe→no types rule
         if severity not in CONFIG["severity_labels"]:
             severity = "safe"
         types = [t for t in types if t in CONFIG["type_labels"]]
         if severity == "safe":
-            types = []
+            types = []   # model sometimes returns types for safe content — we ignore them
 
         return {
             "severity": severity,
@@ -145,6 +195,7 @@ def analyze_image(image_url):
         }
 
     except json.JSONDecodeError:
+        # Model returned something we couldn't parse — fail safe
         return {
             "severity": "safe",
             "types": [],
@@ -163,11 +214,12 @@ def analyze_image(image_url):
 
 # ==============================================
 # API ENDPOINTS
+# Three endpoints: health check, image analysis, and documentation
 # ==============================================
 
 @app.route('/health', methods=['GET'])
 def health():
-    """Health check endpoint"""
+    """Health check — n8n calls this to verify the API is running before processing."""
     return jsonify({
         'status': 'healthy',
         'model': CONFIG["model"],
@@ -178,7 +230,15 @@ def health():
 
 @app.route('/analyze-image', methods=['POST'])
 def analyze():
-    """Analyze a single image URL for harmful content"""
+    """
+    Main endpoint — analyze a single image URL for harmful content.
+
+    Expected request body:
+        { "image_url": "https://...", "source": "twitter" }
+
+    Returns:
+        severity (safe/low/medium/high), types (list), reason, recommended_action
+    """
     try:
         data = request.get_json()
 
@@ -201,6 +261,7 @@ def analyze():
 
         result = analyze_image(image_url)
 
+        # Hard failure: model returned an error and no severity at all
         if result["error"] and result["severity"] is None:
             return jsonify({
                 'success': False,
@@ -215,12 +276,13 @@ def analyze():
             'reason': result['reason'],
             'recommended_action': result['recommended_action'],
             'metadata': {
-                'source': data.get('source', 'unknown'),
+                'source': data.get('source', 'unknown'),   # which platform the image came from
                 'timestamp': data.get('timestamp', None),
                 'model': CONFIG["model"],
             }
         }
 
+        # Soft failure: we got a result but with a warning (e.g. JSON parsing quirk)
         if result["error"]:
             response["warning"] = result["error"]
 
@@ -232,7 +294,7 @@ def analyze():
 
 @app.route('/', methods=['GET'])
 def home():
-    """API documentation"""
+    """API documentation — shows available endpoints and example request."""
     return jsonify({
         'name': 'WiQaya Image Content Detection API',
         'version': '1.0',
@@ -253,11 +315,13 @@ def home():
                 'source': 'twitter'
             }
         },
+        # When called from inside a Docker container (e.g. n8n), use host.docker.internal
+        # instead of localhost to reach services running on the host machine
         'docker_n8n_url': 'http://host.docker.internal:5001/analyze-image'
     })
 
 # ==============================================
-# MAIN
+# MAIN — start the Flask server
 # ==============================================
 
 if __name__ == '__main__':
@@ -281,4 +345,5 @@ if __name__ == '__main__':
 
     print("\n" + "=" * 70 + "\n")
 
+    # host='0.0.0.0' makes the server accessible from other machines (e.g. Docker)
     app.run(host='0.0.0.0', port=5001, debug=False)

@@ -1,12 +1,33 @@
 """
 WiQaya - Type Model Training
 ==============================
-Fine-tunes MARBERT to classify harmful Arabic text by type:
+Fine-tunes MARBERT to classify harmful Arabic text by content type:
     Violence / Harassment / Hate / Sexual / Selfharm
 
-Training data is Arabic keywords (not full sentences) — this is intentional.
-Full sentences would cause the model to associate innocent context words with harm.
-By training on keywords, the model learns what makes content harmful regardless of context.
+ROLE IN THE PIPELINE:
+    This is the second model in the two-model pipeline. It only runs when the level
+    model has already determined that the text is harmful (not safe). Its job is to
+    answer "what kind of harm?" so the system can categorize incidents on the dashboard.
+
+WHY TRAIN ON KEYWORDS INSTEAD OF FULL SENTENCES?
+    The type dataset contains Arabic keywords (individual words or short phrases),
+    not complete sentences. This is an intentional design choice:
+      - Full sentences include context words (e.g., "I saw violence in the news today")
+        that might mislead the model into associating innocent context with harm types.
+      - Keywords strip the context and teach the model what makes content harmful
+        at the word level, regardless of surrounding sentence structure.
+      - It also makes dataset creation faster — labeling keywords is quicker than
+        writing and labeling full harmful sentences.
+
+DATASET:
+    1,019 Arabic keywords labeled with one of the 5 harm types.
+    Small but focused — the level model handles the "is it harmful?" question;
+    this model only needs to know "what type of harm are these words?".
+
+WHY THE SAME BASE MODEL (MARBERT)?
+    Consistency: both models use the same tokenizer and embedding space,
+    making the pipeline simpler. MARBERT's Arabic tweet pre-training is
+    equally relevant for keywords as it is for full sentences.
 
 Usage:
     python src/training/train_type.py
@@ -36,24 +57,29 @@ CONFIG = {
     # Same base model as the level model — MARBERT pre-trained on 1B Arabic tweets
     "model_name": "UBC-NLP/MARBERT",
 
-    # Training data: 1,019 Arabic keywords labeled by harm type
+    # Keyword dataset: 1,019 Arabic words/phrases, one label each
     "data_path": "data/type_dataset.csv",
     "text_column": "text",
     "label_column": "type",
 
-    # 5 harm categories — a post can belong to multiple types
+    # 5 harm categories — the type model outputs exactly one of these
+    # In the API, the level model can output multiple types; here training is single-label
     "labels": ["Violence", "Harassment", "Hate", "Sexual", "Selfharm"],
 
+    # 128 tokens — more than enough for individual keywords
     "max_length": 128,
+
+    # Hyperparameters — same as level model for consistency
     "batch_size": 16,
     "epochs": 5,
-    "learning_rate": 2e-5,
-    "warmup_ratio": 0.1,
-    "weight_decay": 0.01,
+    "learning_rate": 2e-5,    # small LR to preserve MARBERT's pre-learned Arabic knowledge
+    "warmup_ratio": 0.1,      # gradual LR warmup for stable early training
+    "weight_decay": 0.01,     # regularization to prevent overfitting on small dataset
 
-    # Class weights to handle any imbalance across the 5 categories
+    # Class weights handle any imbalance across the 5 harm categories
     "use_class_weights": True,
 
+    # 80/20 split, stratified to keep category ratios equal in train and val
     "test_size": 0.2,
     "random_seed": 42,
     "output_dir": "models/type-model",
@@ -65,16 +91,21 @@ CONFIG = {
 # ==============================================
 
 def get_project_root():
+    """Navigate up 2 levels: training/ → src/ → Text/"""
     current_dir = os.path.dirname(os.path.abspath(__file__))
     return os.path.dirname(os.path.dirname(current_dir))
 
 
 def load_dataset(config):
+    """
+    Load the keyword CSV and map string labels to integer IDs.
+    Prints distribution to check for class imbalance.
+    """
     print(f"\n[1/6] Loading dataset: {config['data_path']}")
     df = pd.read_csv(config["data_path"])
     print(f"      Total samples: {len(df):,}")
 
-    # Map string labels to integers: Violence=0, Harassment=1, Hate=2, Sexual=3, Selfharm=4
+    # Map: Violence=0, Harassment=1, Hate=2, Sexual=3, Selfharm=4
     label2id = {label: i for i, label in enumerate(config["labels"])}
     id2label = {i: label for i, label in enumerate(config["labels"])}
     df["label_id"] = df[config["label_column"]].map(label2id)
@@ -88,13 +119,16 @@ def load_dataset(config):
 
 
 def tokenize_data(df, tokenizer, text_column, max_length, tag):
-    """Convert Arabic keywords into token IDs that MARBERT understands."""
+    """
+    Convert Arabic keywords into token ID sequences that MARBERT understands.
+    Pads short inputs and truncates long ones to a fixed max_length.
+    """
     print(f"\n      Tokenizing [{tag}] (max_length={max_length})")
 
     def tokenize_fn(examples):
         return tokenizer(
             examples[text_column],
-            padding="max_length",
+            padding="max_length",   # all inputs must be the same length for batching
             truncation=True,
             max_length=max_length
         )
@@ -108,7 +142,7 @@ def tokenize_data(df, tokenizer, text_column, max_length, tag):
 
 
 def compute_metrics(eval_pred):
-    """Called after each epoch to measure validation accuracy."""
+    """Compute validation accuracy after each epoch — used to pick the best checkpoint."""
     predictions, labels = eval_pred
     predictions = predictions.argmax(axis=-1)
     return {"accuracy": accuracy_score(labels, predictions)}
@@ -116,8 +150,9 @@ def compute_metrics(eval_pred):
 
 def calculate_class_weights(df, label_column, labels):
     """
-    Give higher weight to underrepresented harm types.
-    Ensures the model doesn't ignore rare categories like Selfharm.
+    Compute balanced class weights to handle unequal category sizes.
+    Underrepresented categories (e.g. Selfharm) get higher weights so the
+    model doesn't ignore them in favor of more frequent types (e.g. Violence).
     """
     label2id = {label: i for i, label in enumerate(labels)}
     y = df[label_column].map(label2id).values
@@ -128,8 +163,9 @@ def calculate_class_weights(df, label_column, labels):
 
 class WeightedTrainer(Trainer):
     """
-    Custom HuggingFace Trainer with class-weighted loss.
-    Penalizes the model more for misclassifying minority harm types.
+    Custom HuggingFace Trainer with class-weighted CrossEntropyLoss.
+    Penalizes the model more for misclassifying minority harm types,
+    ensuring rare categories like Selfharm are learned properly.
     """
 
     def __init__(self, class_weights=None, *args, **kwargs):
@@ -156,10 +192,12 @@ def train():
     print("=" * 60)
     print(f"Device: {'CUDA (' + torch.cuda.get_device_name(0) + ')' if torch.cuda.is_available() else 'CPU'}")
 
-    # Step 1: Load keyword dataset
+    # STEP 1: Load keyword dataset
     df, label2id, id2label = load_dataset(CONFIG)
 
-    # Step 2: Split into train/validation sets
+    # STEP 2: Stratified train/validation split
+    # With only 1,019 samples, a stratified split is critical to ensure
+    # all 5 categories appear in both train and validation sets
     print(f"\n[3/6] Splitting data")
     train_df, val_df = train_test_split(
         df,
@@ -169,13 +207,15 @@ def train():
     )
     print(f"      Train: {len(train_df):,}  |  Val: {len(val_df):,}")
 
-    # Step 3: Load MARBERT tokenizer and tokenize
+    # STEP 3: Load MARBERT tokenizer and tokenize keywords
     print(f"\n[4/6] Loading tokenizer and model")
     tokenizer = AutoTokenizer.from_pretrained(CONFIG["model_name"])
     train_dataset = tokenize_data(train_df, tokenizer, CONFIG["text_column"], CONFIG["max_length"], "train")
     val_dataset   = tokenize_data(val_df,   tokenizer, CONFIG["text_column"], CONFIG["max_length"], "val")
 
-    # Step 4: Load MARBERT with a new 5-class classification head
+    # STEP 4: Load MARBERT with a new 5-class classification head
+    # The pre-trained MARBERT body is kept; only the head is randomly initialized
+    # and will be trained from scratch on our keyword dataset
     model = AutoModelForSequenceClassification.from_pretrained(
         CONFIG["model_name"],
         num_labels=len(CONFIG["labels"]),
@@ -183,23 +223,23 @@ def train():
         id2label=id2label
     )
 
-    # Step 5: Calculate class weights
+    # STEP 5: Compute class weights to compensate for category imbalance
     class_weights = calculate_class_weights(train_df, CONFIG["label_column"], CONFIG["labels"]) \
         if CONFIG["use_class_weights"] else None
 
-    # Step 6: Configure training
+    # STEP 6: Configure training
     print(f"\n[5/6] Setting up training")
     training_args = TrainingArguments(
         output_dir=CONFIG["output_dir"],
-        eval_strategy="epoch",
-        save_strategy="epoch",
+        eval_strategy="epoch",              # validate after each epoch
+        save_strategy="epoch",              # save checkpoint after each epoch
         learning_rate=CONFIG["learning_rate"],
         per_device_train_batch_size=CONFIG["batch_size"],
         per_device_eval_batch_size=CONFIG["batch_size"],
         num_train_epochs=CONFIG["epochs"],
         warmup_ratio=CONFIG["warmup_ratio"],
         weight_decay=CONFIG["weight_decay"],
-        load_best_model_at_end=CONFIG["save_best_only"],
+        load_best_model_at_end=CONFIG["save_best_only"],  # restore best checkpoint at end
         metric_for_best_model="accuracy",
         greater_is_better=True,
         logging_dir=f"{CONFIG['output_dir']}/logs",
@@ -209,7 +249,7 @@ def train():
         save_safetensors=False,
     )
 
-    # Step 7: Create weighted trainer with early stopping
+    # STEP 7: WeightedTrainer with early stopping (patience=2 epochs)
     trainer = WeightedTrainer(
         class_weights=class_weights,
         model=model,
@@ -220,17 +260,20 @@ def train():
         callbacks=[EarlyStoppingCallback(early_stopping_patience=2)]
     )
 
-    # Step 8: Train
+    # STEP 8: Train the model
     print(f"\n[6/6] Training...")
     trainer.train()
 
-    # Save model and tokenizer
+    # Save final model and tokenizer together — these two files are all
+    # that's needed to load the model for inference in api_text.py
     final_path = f"{CONFIG['output_dir']}/final"
     trainer.save_model(final_path)
     tokenizer.save_pretrained(final_path)
     print(f"\nModel saved: {final_path}")
 
-    # Step 9: Final evaluation
+    # STEP 9: Evaluate with full classification report and confusion matrix
+    # Per-class F1 scores reveal whether all 5 types are learned well,
+    # or if any category is being systematically missed
     predictions = trainer.predict(val_dataset)
     preds = predictions.predictions.argmax(axis=-1)
     print(f"\n{classification_report(predictions.label_ids, preds, target_names=CONFIG['labels'], digits=4)}")

@@ -1,6 +1,22 @@
 """
-WiQaya Image Model - Prediction Script
-=======================================
+WiQaya Image Model - Standalone Prediction Script
+===================================================
+Interactive terminal tool for testing image classification without running the full API.
+
+PURPOSE:
+    This script lets us quickly test how the model classifies a specific image by
+    pasting its URL directly into the terminal. Useful during development and demos
+    to verify the model's behavior on specific examples before deploying the API.
+
+HOW IT WORKS:
+    1. Load API key from .env
+    2. Create OpenRouter client (same model as the API)
+    3. Enter interactive loop — paste an image URL, get instant classification
+
+DIFFERENCE FROM api_image.py:
+    - api_image.py is a server that runs 24/7 and handles requests from n8n
+    - predict.py is a one-off testing tool you run manually in the terminal
+
 Usage:
     python src/evaluation/predict.py
 """
@@ -15,21 +31,31 @@ from dotenv import load_dotenv
 
 # ==============================================
 # CONFIGURATION
+# Must match api_image.py exactly — same model, same labels, same thresholds
 # ==============================================
 
 CONFIG = {
     "base_url": "https://openrouter.ai/api/v1",
+
+    # Qwen3-VL 30B with thinking mode — same model used in production API
     "model": "qwen/qwen3-vl-30b-a3b-thinking",
+
     "severity_labels": ["safe", "low", "medium", "high"],
     "type_labels": ["Violence", "Harassment", "Hate", "Sexual", "Selfharm"],
 }
 
+# Human-readable descriptions for each severity level — shown in terminal output
 LABEL_INFO = {
     "safe":   "Safe - Normal content",
     "low":    "Low Risk - Mildly offensive",
     "medium": "Medium Risk - Clearly harmful",
     "high":   "High Risk - Severe, requires attention",
 }
+
+# ==============================================
+# PROMPT
+# Identical to the one in api_image.py — ensures test results match production behavior
+# ==============================================
 
 PROMPT = """You are a content moderation AI. Analyze the image and classify it.
 Return ONLY a valid JSON object with this exact format (no markdown, no extra text):
@@ -63,23 +89,42 @@ Rules:
 # ==============================================
 
 def get_project_root():
-    """Get the image module root directory (image/)."""
+    """
+    Navigate up to the image/ root directory so we can find the .env file.
+    File is at: image/src/evaluation/predict.py
+    Root is at: image/
+    So we go up 2 levels from the script's directory.
+    """
     current_dir = os.path.dirname(os.path.abspath(__file__))
     return os.path.dirname(os.path.dirname(current_dir))
 
 
 def load_client(project_root):
-    """Initialize OpenRouter client using API key from .env."""
+    """
+    Initialize OpenRouter client using the API key stored in .env.
+    Exits immediately if the key is missing — no key, no API calls.
+    """
     load_dotenv(os.path.join(project_root, ".env"))
     api_key = os.getenv("OPENROUTER_API_KEY")
     if not api_key:
         print("ERROR: OPENROUTER_API_KEY not found in .env file")
         sys.exit(1)
+    # The standard OpenAI client works with OpenRouter by just overriding base_url
     return OpenAI(api_key=api_key, base_url=CONFIG["base_url"])
 
 
 def analyze_image(url, client):
-    """Send image URL to OpenRouter vision model and return classification."""
+    """
+    Send image URL to the OpenRouter vision model and return structured classification.
+
+    The model receives the image as a URL (not base64) — this is more efficient
+    for large images and avoids encoding overhead.
+
+    Parsing steps:
+      1. Strip <think>...</think> from thinking models — we only want the final answer
+      2. Strip markdown code fences if the model wraps JSON in them
+      3. Parse JSON and sanitize — reject unknown labels, enforce safe→types=[]
+    """
     try:
         response = client.chat.completions.create(
             model=CONFIG["model"],
@@ -87,6 +132,7 @@ def analyze_image(url, client):
                 {
                     "role": "user",
                     "content": [
+                        # Multi-modal message: image URL + text prompt in one message
                         {"type": "image_url", "image_url": {"url": url}},
                         {"type": "text", "text": PROMPT},
                     ],
@@ -96,11 +142,12 @@ def analyze_image(url, client):
 
         raw = response.choices[0].message.content.strip()
 
-        # Strip <think>...</think> tags from thinking models (e.g. Qwen3 thinking variant)
+        # Qwen3 thinking variant outputs internal reasoning inside <think> tags.
+        # We only want what comes after </think> — that's the final JSON answer.
         if "<think>" in raw:
             raw = raw.split("</think>")[-1].strip()
 
-        # Strip markdown code fences if model wraps response in them
+        # Some model variants wrap the JSON in ```json ... ``` — strip those fences
         if raw.startswith("```"):
             raw = raw.split("```")[1]
             if raw.startswith("json"):
@@ -113,16 +160,17 @@ def analyze_image(url, client):
         types = result.get("types", [])
         reason = result.get("reason", "")
 
-        # Sanitize
+        # Sanitize: reject any label not in our defined list (model hallucination)
         if severity not in CONFIG["severity_labels"]:
             severity = "safe"
         types = [t for t in types if t in CONFIG["type_labels"]]
         if severity == "safe":
-            types = []
+            types = []   # enforce the rule: safe content has no types
 
         return {"severity": severity, "types": types, "reason": reason, "error": None}
 
     except json.JSONDecodeError:
+        # Model returned something unparseable — default to safe (fail safe)
         return {
             "severity": "safe",
             "types": [],
@@ -134,7 +182,10 @@ def analyze_image(url, client):
 
 
 def print_result(url, result):
-    """Print prediction result in a formatted way."""
+    """
+    Print the classification result in a clear, readable format.
+    Shows severity, description, content types, and the model's reasoning.
+    """
     print("\n" + "=" * 50)
     print(f"Image: {url}")
     print("-" * 50)
@@ -150,7 +201,7 @@ def print_result(url, result):
     print(f"Prediction: {severity.upper()}")
     print(f"Description: {LABEL_INFO[severity]}")
     print(f"Types: {', '.join(types) if types else 'None'}")
-    print(f"Reason: {result['reason']}")
+    print(f"Reason: {result['reason']}")    # model's one-sentence justification
 
     if result["error"]:
         print(f"Warning: {result['error']}")
@@ -159,7 +210,13 @@ def print_result(url, result):
 
 
 def interactive_mode(client):
-    """Run interactive prediction mode."""
+    """
+    Interactive testing loop — paste any public image URL and see the classification.
+    Type 'quit' or press Ctrl+C to exit.
+
+    This is the primary way to test model behavior on specific images during
+    development without going through the full n8n → API workflow.
+    """
     print("\n" + "=" * 50)
     print("WiQaya Image Model - Interactive Testing")
     print("=" * 50)
@@ -183,7 +240,7 @@ def interactive_mode(client):
                 print("Invalid URL. Must start with http.")
                 continue
 
-            print("Analyzing...")
+            print("Analyzing...")   # model call takes a few seconds
             result = analyze_image(url, client)
             print_result(url, result)
 
@@ -197,6 +254,7 @@ def interactive_mode(client):
 # ==============================================
 
 if __name__ == "__main__":
+    # Change working directory to image/ so relative paths in .env work correctly
     project_root = get_project_root()
     os.chdir(project_root)
 
