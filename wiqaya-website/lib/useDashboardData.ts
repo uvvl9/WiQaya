@@ -81,10 +81,6 @@ export function useDashboardData(
     // double the Supabase load. We still tick the pulse dot so the live indicator
     // visibly breathes.
     const pollId = globalThis.setInterval(() => {
-      if (statusRef.current === 'live') {
-        setPulse((p) => p + 1);
-        return;
-      }
       setPulse((p) => p + 1);
       load(true);
     }, POLL_INTERVAL_MS);

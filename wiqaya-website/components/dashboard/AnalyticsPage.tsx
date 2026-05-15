@@ -1,5 +1,6 @@
 import React, { useMemo } from 'react';
 import { useLocale } from '../../lib/LocaleContext';
+import { useTheme } from '../../lib/ThemeContext';
 // TranslationKey not needed directly in this file
 import { TimeWindow } from '../../types';
 import { DashboardHookResult } from '../../lib/useDashboardData';
@@ -30,11 +31,11 @@ interface Props {
   setTimeWindow: (w: TimeWindow) => void;
 }
 
-function ChartCard({ title, subtitle, children }: { title: string; subtitle: string; children: React.ReactNode }) {
+function ChartCard({ title, subtitle, children, isLight }: { title: string; subtitle: string; children: React.ReactNode; isLight: boolean }) {
   return (
     <div className="glass-card rounded-2xl p-5">
       <div className="mb-4">
-        <h3 className="text-sm font-semibold text-gray-200">{title}</h3>
+        <h3 className="text-sm font-semibold" style={{ color: isLight ? '#1F2937' : '#E5E7EB' }}>{title}</h3>
         <p className="text-xs text-gray-500 mt-0.5">{subtitle}</p>
       </div>
       {children}
@@ -43,13 +44,17 @@ function ChartCard({ title, subtitle, children }: { title: string; subtitle: str
 }
 
 const TOOLTIP_STYLE = {
-  contentStyle: { background: '#161B22', border: '1px solid #30363D', borderRadius: 10, fontSize: 11 },
+  contentStyle: { background: '#161B22', border: '1px solid #30363D', borderRadius: 10, fontSize: 11, color: '#E5E7EB' },
+  itemStyle: { color: '#E5E7EB' },
+  labelStyle: { color: '#9CA3AF' },
   cursor: { fill: 'rgba(255,255,255,0.04)' },
 };
 
 const AnalyticsPage: React.FC<Props> = ({ hookResult }) => {
   const { raw, loading } = hookResult;
   const { t } = useLocale();
+  const { theme } = useTheme();
+  const isLight = theme === 'light';
 
   const rows = raw?.rows ?? [];
 
@@ -105,8 +110,8 @@ const AnalyticsPage: React.FC<Props> = ({ hookResult }) => {
             {t('analytics.title')}
           </span>
         </div>
-        <h1 className="text-3xl font-bold text-white">{t('analytics.title')}</h1>
-        <p className="text-sm text-gray-400 mt-1">{t('analytics.subtitle')}</p>
+        <h1 className="text-3xl font-bold" style={{ color: isLight ? '#111827' : '#ffffff' }}>{t('analytics.title')}</h1>
+        <p className="text-sm mt-1" style={{ color: isLight ? '#6B7280' : '#9CA3AF' }}>{t('analytics.subtitle')}</p>
       </div>
 
       {/* KPI Row */}
@@ -148,7 +153,7 @@ const AnalyticsPage: React.FC<Props> = ({ hookResult }) => {
       {/* Charts grid */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         {/* Daily Detection Trend */}
-        <ChartCard title={t('analytics.chart.dailyTrend')} subtitle={t('analytics.chart.dailyTrend.sub')}>
+        <ChartCard title={t('analytics.chart.dailyTrend')} subtitle={t('analytics.chart.dailyTrend.sub')} isLight={isLight}>
           <div className="h-52">
             <ResponsiveContainer width="100%" height="100%">
               <AreaChart data={daily} margin={{ top: 4, right: 4, left: -20, bottom: 0 }}>
@@ -171,7 +176,7 @@ const AnalyticsPage: React.FC<Props> = ({ hookResult }) => {
         </ChartCard>
 
         {/* Hourly Activity */}
-        <ChartCard title={t('analytics.chart.hourly')} subtitle={t('analytics.chart.hourly.sub')}>
+        <ChartCard title={t('analytics.chart.hourly')} subtitle={t('analytics.chart.hourly.sub')} isLight={isLight}>
           <div className="h-52">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={hourly} barSize={8} margin={{ top: 4, right: 4, left: -20, bottom: 0 }}>
@@ -194,7 +199,7 @@ const AnalyticsPage: React.FC<Props> = ({ hookResult }) => {
         </ChartCard>
 
         {/* Severity Trend */}
-        <ChartCard title={t('analytics.chart.severityTrend')} subtitle={t('analytics.chart.severityTrend.sub')}>
+        <ChartCard title={t('analytics.chart.severityTrend')} subtitle={t('analytics.chart.severityTrend.sub')} isLight={isLight}>
           <div className="h-52">
             <ResponsiveContainer width="100%" height="100%">
               <AreaChart data={sevTrend} margin={{ top: 4, right: 4, left: -20, bottom: 0 }}>
@@ -226,7 +231,7 @@ const AnalyticsPage: React.FC<Props> = ({ hookResult }) => {
         </ChartCard>
 
         {/* Category Comparison */}
-        <ChartCard title={t('analytics.chart.categoryComparison')} subtitle={t('analytics.chart.categoryComparison.sub')}>
+        <ChartCard title={t('analytics.chart.categoryComparison')} subtitle={t('analytics.chart.categoryComparison.sub')} isLight={isLight}>
           <div className="h-52">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={categoryData} layout="vertical" barSize={14} margin={{ top: 4, right: 16, left: 16, bottom: 0 }}>

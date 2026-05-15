@@ -284,7 +284,7 @@ export function aggregateHourly(rows: PostRow[]): HourlyBucket[] {
   }));
   for (const r of rows) {
     if (!isHarmful(r)) continue;
-    const h = parseTimestamp(r.analyzed_at).getUTCHours();
+    const h = (parseTimestamp(r.analyzed_at).getUTCHours() + 3) % 24; // KSA = UTC+3
     buckets[h].count++;
   }
   return buckets;

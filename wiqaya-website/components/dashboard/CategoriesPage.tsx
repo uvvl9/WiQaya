@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { useLocale } from '../../lib/LocaleContext';
+import { useTheme } from '../../lib/ThemeContext';
 import { TranslationKey } from '../../lib/translations';
 import { ContentType, CONTENT_TYPES, PostRow, ThreatFeedRow } from '../../types';
 import { DashboardHookResult } from '../../lib/useDashboardData';
@@ -87,14 +88,20 @@ function computeCategoryStats(rows: PostRow[], cat: ContentType): CategoryStats 
 }
 
 const TOOLTIP_STYLE = {
-  contentStyle: { background: '#161B22', border: '1px solid #30363D', borderRadius: 10, fontSize: 11 },
+  contentStyle: { background: '#161B22', border: '1px solid #30363D', borderRadius: 10, fontSize: 11, color: '#E5E7EB' },
+  itemStyle: { color: '#E5E7EB' },
+  labelStyle: { color: '#9CA3AF' },
 };
 
 const CategoriesPage: React.FC<Props> = ({ hookResult }) => {
   const { raw, loading } = hookResult;
   const { t, locale } = useLocale();
+  const { theme } = useTheme();
+  const isLight = theme === 'light';
   const localeCode = locale === 'ar' ? 'ar-EG' : undefined;
   const [activeTab, setActiveTab] = useState<ContentType>('Violence');
+  const titleColor = isLight ? '#111827' : '#ffffff';
+  const dividerColor = isLight ? 'rgba(226,232,240,0.7)' : 'rgba(48,54,61,0.5)';
 
   const rows = raw?.rows ?? [];
 
@@ -126,8 +133,8 @@ const CategoriesPage: React.FC<Props> = ({ hookResult }) => {
             {t('categories.title')}
           </span>
         </div>
-        <h1 className="text-3xl font-bold text-white">{t('categories.title')}</h1>
-        <p className="text-sm text-gray-400 mt-1">{t('categories.subtitle')}</p>
+        <h1 className="text-3xl font-bold" style={{ color: titleColor }}>{t('categories.title')}</h1>
+        <p className="text-sm mt-1" style={{ color: isLight ? '#6B7280' : '#9CA3AF' }}>{t('categories.subtitle')}</p>
       </div>
 
       {/* Category Tabs */}
@@ -141,9 +148,9 @@ const CategoriesPage: React.FC<Props> = ({ hookResult }) => {
               onClick={() => setActiveTab(ct)}
               className="px-4 py-2 rounded-xl text-sm font-semibold transition-all duration-200"
               style={{
-                background: isActive ? `${c}22` : 'rgba(255,255,255,0.03)',
-                color: isActive ? c : '#6B7280',
-                border: isActive ? `1px solid ${c}55` : '1px solid rgba(255,255,255,0.06)',
+                background: isActive ? `${c}22` : isLight ? 'rgba(0,0,0,0.04)' : 'rgba(255,255,255,0.03)',
+                color: isActive ? c : isLight ? '#4B5563' : '#6B7280',
+                border: isActive ? `1px solid ${c}55` : isLight ? '1px solid rgba(0,0,0,0.1)' : '1px solid rgba(255,255,255,0.06)',
                 boxShadow: isActive ? `0 0 12px ${c}22` : 'none',
               }}
             >
@@ -177,7 +184,7 @@ const CategoriesPage: React.FC<Props> = ({ hookResult }) => {
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
         {/* Trend chart */}
         <div className="lg:col-span-2 glass-card rounded-2xl p-5">
-          <h3 className="text-sm font-semibold text-gray-200 mb-1">{t('categories.trendChart')}</h3>
+          <h3 className="text-sm font-semibold mb-1" style={{ color: titleColor }}>{t('categories.trendChart')}</h3>
           <p className="text-xs text-gray-500 mb-4">
             {t(`type.${activeTab}` as TranslationKey)} · last 14 days
           </p>
@@ -203,14 +210,14 @@ const CategoriesPage: React.FC<Props> = ({ hookResult }) => {
 
         {/* Severity breakdown */}
         <div className="glass-card rounded-2xl p-5">
-          <h3 className="text-sm font-semibold text-gray-200 mb-1">{t('categories.severityBreakdown')}</h3>
+          <h3 className="text-sm font-semibold mb-1" style={{ color: titleColor }}>{t('categories.severityBreakdown')}</h3>
           <p className="text-xs text-gray-500 mb-4">last 30 days</p>
           <div className="h-32 mb-3">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={stats.severityBreakdown} barSize={28}>
                 <XAxis dataKey="name" tick={{ fill: '#6B7280', fontSize: 10 }} axisLine={false} tickLine={false} />
                 <YAxis hide />
-                <Tooltip {...TOOLTIP_STYLE} />
+                <Tooltip {...TOOLTIP_STYLE} cursor={false} />
                 <Bar dataKey="value" radius={[4, 4, 0, 0]}>
                   {stats.severityBreakdown.map((s) => (
                     <Cell key={s.name} fill={s.color} fillOpacity={0.85} />
@@ -235,15 +242,15 @@ const CategoriesPage: React.FC<Props> = ({ hookResult }) => {
 
       {/* Recent Detections */}
       <div className="glass-card rounded-2xl overflow-hidden">
-        <div className="px-5 py-4" style={{ borderBottom: '1px solid rgba(48,54,61,0.5)' }}>
-          <h3 className="text-sm font-semibold text-gray-200">{t('categories.recentDetections')}</h3>
+        <div className="px-5 py-4" style={{ borderBottom: `1px solid ${dividerColor}` }}>
+          <h3 className="text-sm font-semibold" style={{ color: titleColor }}>{t('categories.recentDetections')}</h3>
         </div>
         {stats.recent.length === 0 ? (
           <p className="px-5 py-8 text-sm text-gray-500 text-center">{t('categories.noDetections')}</p>
         ) : (
           <table className="w-full text-sm">
             <thead>
-              <tr style={{ borderBottom: '1px solid rgba(48,54,61,0.4)' }}>
+              <tr style={{ borderBottom: `1px solid ${dividerColor}` }}>
                 <th className="text-left px-5 py-2.5 text-[11px] font-semibold uppercase tracking-wider text-gray-500">{t('threatFeed.col.time')}</th>
                 <th className="text-left px-5 py-2.5 text-[11px] font-semibold uppercase tracking-wider text-gray-500">{t('threatFeed.col.severity')}</th>
                 <th className="text-left px-5 py-2.5 text-[11px] font-semibold uppercase tracking-wider text-gray-500">{t('threatFeed.col.postId')}</th>
@@ -256,7 +263,7 @@ const CategoriesPage: React.FC<Props> = ({ hookResult }) => {
                 const rc = row.risk_level === 'high' ? RISK_COLORS.High : row.risk_level === 'medium' ? RISK_COLORS.Medium : RISK_COLORS.Low;
                 return (
                   <tr key={row.post_id} className="hover:bg-white/[0.02] transition-colors"
-                    style={{ borderBottom: idx < stats.recent.length - 1 ? '1px solid rgba(48,54,61,0.3)' : undefined }}>
+                    style={{ borderBottom: idx < stats.recent.length - 1 ? `1px solid ${dividerColor}` : undefined }}>
                     <td className="px-5 py-3 font-mono text-xs text-gray-400">{timeStr}</td>
                     <td className="px-5 py-3">
                       <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full"

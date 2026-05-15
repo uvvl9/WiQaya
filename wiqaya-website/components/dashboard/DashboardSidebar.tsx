@@ -1,6 +1,7 @@
 import React from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { useLocale } from '../../lib/LocaleContext';
+import { useTheme } from '../../lib/ThemeContext';
 import { DashboardSubPage } from '../../types';
 import { TranslationKey } from '../../lib/translations';
 import { RealtimeStatus } from '../../lib/useDashboardData';
@@ -45,7 +46,9 @@ interface Props {
 
 const DashboardSidebar: React.FC<Props> = ({ active, onNavigate, collapsed, onToggle, status }) => {
   const { t, dir } = useLocale();
+  const { theme } = useTheme();
   const isRtl = dir === 'rtl';
+  const isLight = theme === 'light';
 
   return (
     <motion.aside
@@ -54,15 +57,14 @@ const DashboardSidebar: React.FC<Props> = ({ active, onNavigate, collapsed, onTo
       className="relative flex-shrink-0 flex flex-col overflow-hidden z-10"
       style={{
         minHeight: 'calc(100vh - 72px)',
-        background: 'rgba(10, 14, 20, 0.7)',
-        borderInlineEnd: '1px solid rgba(48, 54, 61, 0.6)',
-        backdropFilter: 'blur(12px)',
+        background: 'var(--color-bg-light)',
+        borderInlineEnd: '1px solid var(--color-border-color)',
       }}
     >
       {/* Header */}
       <div
         className="flex items-center justify-between px-3 py-3"
-        style={{ borderBottom: '1px solid rgba(48, 54, 61, 0.5)' }}
+        style={{ borderBottom: '1px solid var(--color-border-color)' }}
       >
         <AnimatePresence>
           {!collapsed && (
@@ -81,7 +83,7 @@ const DashboardSidebar: React.FC<Props> = ({ active, onNavigate, collapsed, onTo
                   animation: 'pulse 2s cubic-bezier(0.4,0,0.6,1) infinite',
                 }}
               />
-              <span className="text-[10px] text-gray-500 font-semibold uppercase tracking-widest truncate">
+              <span className={`text-[10px] font-semibold uppercase tracking-widest truncate ${isLight ? 'text-gray-500' : 'text-gray-500'}`}>
                 WiQaya
               </span>
             </motion.div>
@@ -89,7 +91,7 @@ const DashboardSidebar: React.FC<Props> = ({ active, onNavigate, collapsed, onTo
         </AnimatePresence>
         <button
           onClick={onToggle}
-          className="p-1.5 rounded-lg text-gray-600 hover:text-gray-300 hover:bg-white/5 transition-colors flex-shrink-0 ms-auto"
+          className={`p-1.5 rounded-lg transition-colors flex-shrink-0 ms-auto ${isLight ? 'text-gray-500 hover:text-gray-800 hover:bg-black/5' : 'text-gray-600 hover:text-gray-300 hover:bg-white/5'}`}
           title={t(collapsed ? 'sidebar.expand' : 'sidebar.collapse')}
         >
           {isRtl
@@ -113,7 +115,9 @@ const DashboardSidebar: React.FC<Props> = ({ active, onNavigate, collapsed, onTo
                 'transition-all duration-150 overflow-hidden text-start w-full',
                 isActive
                   ? 'text-[color:var(--color-brand-secondary)]'
-                  : 'text-gray-500 hover:text-gray-200 hover:bg-white/[0.04]',
+                  : isLight
+                    ? 'text-gray-600 hover:text-gray-900 hover:bg-black/[0.05]'
+                    : 'text-gray-500 hover:text-gray-200 hover:bg-white/[0.04]',
               ].join(' ')}
             >
               {isActive && (
