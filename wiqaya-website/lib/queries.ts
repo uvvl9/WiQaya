@@ -21,13 +21,13 @@ import {
 
 export const startOfDay = (d: Date) => {
   const x = new Date(d);
-  x.setHours(0, 0, 0, 0);
+  x.setUTCHours(0, 0, 0, 0);   // always UTC midnight — consistent with dayKey and Supabase storage
   return x;
 };
 
 export const addDays = (d: Date, n: number) => {
   const x = new Date(d);
-  x.setDate(x.getDate() + n);
+  x.setUTCDate(x.getUTCDate() + n);   // UTC date arithmetic — avoids DST / timezone edge cases
   return x;
 };
 
@@ -70,16 +70,31 @@ export async function fetchDashboardRaw(
   const startWindow = addDays(startToday, -(periodDays * 2 - 1)); // fetch two periods so radar can compare
 
   // Fetch posts with their text and image content types for the past 2×periodDays
-  const { data: recent, error: recentErr } = await supabase
-    .from('post')
-    .select(
-      'post_id, external_post_id, overall_risk_id, text_risk_id, analyzed_at, post_content_type(type_id), image(image_content_type(type_id))'
-    )
-    .gte('analyzed_at', startWindow.toISOString())
-    .order('analyzed_at', { ascending: false });
+  // Supabase's default page size is 1000 rows. We paginate in batches of 1000
+  // until a batch comes back shorter than the page size, meaning we've reached the end.
+  const PAGE = 1000;
+  const select = 'post_id, external_post_id, overall_risk_id, text_risk_id, analyzed_at, post_content_type(type_id), image(image_content_type(type_id))';
+  const allRows: PostRow[] = [];
+  let from = 0;
 
-  if (recentErr) throw recentErr;
-  const rows = (recent ?? []) as PostRow[];
+  while (true) {
+    const { data: page, error: pageErr } = await supabase
+      .from('post')
+      .select(select)
+      .gte('analyzed_at', startWindow.toISOString())
+      .order('analyzed_at', { ascending: false })
+      .range(from, from + PAGE - 1);
+
+    if (pageErr) throw pageErr;
+    const batch = (page ?? []) as PostRow[];
+    allRows.push(...batch);
+
+    // If we got fewer rows than the page size we've reached the last page
+    if (batch.length < PAGE) break;
+    from += PAGE;
+  }
+
+  const rows = allRows;
 
   // All-time total count for the "Total Scanned" KPI card
   const { count: totalScanned, error: countErr } = await supabase
