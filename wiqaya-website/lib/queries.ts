@@ -18,25 +18,38 @@ import {
 } from '../types';
 
 // ── Date Utilities ────────────────────────────────────────────────────────────
+// KSA is always UTC+3 with no DST. All "day" boundaries are computed in KSA
+// time so that the dashboard's "today" matches what users in Saudi Arabia see,
+// even in the early morning hours before 03:00 KSA (which is still UTC-previous-day).
+const KSA_OFFSET_MS = 3 * 60 * 60 * 1000;
 
+// Returns the UTC instant that corresponds to midnight KSA on the day d falls in.
+// Example: d = May 16 22:00 UTC (= May 17 01:00 KSA) → returns May 16 21:00 UTC (= May 17 00:00 KSA).
 export const startOfDay = (d: Date) => {
-  const x = new Date(d);
-  x.setUTCHours(0, 0, 0, 0);   // always UTC midnight — consistent with dayKey and Supabase storage
-  return x;
+  const shifted = new Date(d.getTime() + KSA_OFFSET_MS);
+  shifted.setUTCHours(0, 0, 0, 0);
+  return new Date(shifted.getTime() - KSA_OFFSET_MS);
 };
 
 export const addDays = (d: Date, n: number) => {
   const x = new Date(d);
-  x.setUTCDate(x.getUTCDate() + n);   // UTC date arithmetic — avoids DST / timezone edge cases
+  x.setUTCDate(x.getUTCDate() + n);
   return x;
 };
 
-export const dayKey = (d: Date) => d.toISOString().slice(0, 10);
+// Returns the YYYY-MM-DD date string in KSA time.
+export const dayKey = (d: Date) => {
+  const ksa = new Date(d.getTime() + KSA_OFFSET_MS);
+  return ksa.toISOString().slice(0, 10);
+};
 
-export const shortLabel = (d: Date, window: TimeWindow = 'week') =>
-  window === 'month'
-    ? d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
-    : d.toLocaleDateString('en-US', { weekday: 'short', day: 'numeric' });
+// Chart axis labels — format using the KSA calendar date, not the UTC date.
+export const shortLabel = (d: Date, window: TimeWindow = 'week') => {
+  const ksaDate = new Date(d.getTime() + KSA_OFFSET_MS);
+  return window === 'month'
+    ? ksaDate.toLocaleDateString('en-US', { timeZone: 'UTC', month: 'short', day: 'numeric' })
+    : ksaDate.toLocaleDateString('en-US', { timeZone: 'UTC', weekday: 'short', day: 'numeric' });
+};
 
 // Supabase stores `analyzed_at` as TIMESTAMP (without time zone) with NOW() = UTC.
 // PostgREST returns the value without a trailing `Z`, so new Date() parses it
@@ -360,7 +373,9 @@ export function computeAnalyticsKPIs(rows: PostRow[]) {
   const dayCounts = Array(7).fill(0);
   for (const r of rows) {
     if (!isHarmful(r)) continue;
-    dayCounts[parseTimestamp(r.analyzed_at).getUTCDay()]++;
+    // Use KSA day-of-week so posts after 21:00 UTC (midnight KSA) land on the correct day.
+    const ksaTime = new Date(parseTimestamp(r.analyzed_at).getTime() + KSA_OFFSET_MS);
+    dayCounts[ksaTime.getUTCDay()]++;
   }
   const maxDayIdx = dayCounts.indexOf(Math.max(...dayCounts));
   const peakDayOfWeek = DAY_NAMES[maxDayIdx];
