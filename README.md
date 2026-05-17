@@ -77,13 +77,16 @@ WiQaya/
 │   │   │   ├── train_level.py     (trains the level model)
 │   │   │   └── train_type.py      (trains the type model)
 │   │   └── evaluation/
-│   │       └── pipeline_predict.py  (interactive pipeline tester)
+│   │       ├── pipeline_predict.py       (interactive pipeline tester)
+│   │       └── test_pipeline_predict.py  (unit tests)
 │   ├── models/
 │   │   ├── level-model/final/     (saved after training)
 │   │   └── type-model/final/      (saved after training)
 │   └── api_text.py                (FastAPI server)
-└── image/                         (Image detection)
-    ├── src/evaluation/predict.py  (interactive image tester)
+└── Image/                         (Image detection)
+    ├── src/evaluation/
+    │   ├── predict.py             (interactive image tester)
+    │   └── test_predict.py        (unit tests)
     └── api_image.py               (image API)
 ```
 
@@ -194,6 +197,25 @@ python src/evaluation/predict.py
 ```
 
 > Requires `OPENROUTER_API_KEY` in `image/.env`
+
+---
+
+## Unit Testing
+
+Unit tests verify the core prediction logic for both pipelines without making real API calls or loading real models.
+
+```bash
+# Image tests
+pytest Image/src/evaluation/test_predict.py -v
+
+# Text tests
+pytest Text/src/evaluation/test_pipeline_predict.py -v
+```
+
+| Test File | Tests |
+|-----------|-------|
+| `test_predict.py` | Safe clears types, harmful returns types, think tags stripped, invalid JSON defaults to safe, unknown label sanitized |
+| `test_pipeline_predict.py` | Safe prediction, high confidence harmful, low confidence overrides to safe, pipeline skips type model for safe, pipeline runs type model for harmful |
 
 ---
 

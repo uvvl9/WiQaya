@@ -29,6 +29,7 @@ tqdm
 pyyaml
 python-dotenv
 openai
+pytest
 
 # Visualization
 matplotlib
